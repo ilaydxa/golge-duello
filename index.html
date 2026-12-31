@@ -258,6 +258,9 @@
     }
 
     .glass-card { scrollbar-width: thin; scrollbar-color: #cbbba2 transparent; }
+    #bannerTitles:not(.hidden) { display: flex; }
+    .title-chip { display: inline-block; padding: 4px 11px; border-radius: 999px; border: 2px solid; background: #fffaf0; color: #2e2924; font-size: 13px; font-weight: 800; white-space: nowrap; }
+    body.dark-mode .title-chip { background: #2b2622; color: #f1eae0; }
     .log-box::-webkit-scrollbar { width: 5px; }
     .log-box::-webkit-scrollbar-thumb { background: #cbbba2; border-radius: 999px; }
 
@@ -418,6 +421,7 @@
   <div id="centerBanner" class="fixed top-1/2 left-1/2 z-30 hidden pointer-events-none text-center px-6 py-3 glass-card rounded-2xl max-w-[92vw]">
     <div id="bannerTitle" class="text-lg sm:text-3xl font-extrabold tracking-tight text-[#2e2924]"></div>
     <div id="bannerSub" class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6e6052] mt-0.5"></div>
+    <div id="bannerTitles" class="hidden mt-2 flex-wrap items-center justify-center gap-1.5"></div>
   </div>
 
   <div id="lobbyOverlay" class="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:justify-start p-3 sm:p-6 pointer-events-none">
@@ -642,12 +646,16 @@
     <div id="logContent" class="log-box h-36 overflow-y-auto bg-[#171513] text-[#f0e9db] rounded-xl p-2 font-mono-num text-[10px] leading-relaxed select-text"></div>
   </div>
 
-  <div id="gameOverOverlay" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-[#2e2924]/28">
+  <div id="gameOverOverlay" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center sm:justify-end p-4 sm:pr-24 bg-[#2e2924]/10">
     <div class="glass-card rounded-3xl w-full max-w-sm p-6 text-center">
       <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7a6957]">MAÇ BİTTİ</div>
       <h2 id="winnerTitle" class="text-2xl sm:text-3xl font-extrabold text-[#c45742] mt-1">KAZANDIN!</h2>
       <div id="winnerSub" class="text-xs font-semibold text-[#6e6052] mt-0.5"></div>
       <div id="podiumList" class="mt-4 space-y-1.5 text-left"></div>
+      <div class="mt-3 rounded-xl border border-dashed border-[#d8cbb4] px-3 py-2">
+        <div class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">🌙 Gece Skoru · kazanılan maç</div>
+        <div id="nightScore" class="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1"></div>
+      </div>
       <div id="rematchMsg" class="text-[11px] font-semibold text-[#6e6052] mt-2 min-h-[16px]"></div>
       <div class="mt-3 flex flex-col gap-2">
         <button id="btnRematch" class="btn-terra w-full rounded-xl py-2.5 text-sm font-extrabold">Tekrar Oyna</button>
@@ -919,6 +927,11 @@
       blast() { this._tone(110, 28, 0.42, 'sawtooth', 0.24); this._tone(70, 22, 0.48, 'sine', 0.26); }
       shieldBreak() { this._tone(920, 280, 0.22, 'square', 0.12); this._tone(1240, 620, 0.14, 'triangle', 0.1); }
       shrink() { this._tone(92, 52, 0.68, 'sawtooth', 0.09); }
+      quack() { this._tone(520, 260, 0.13, 'sawtooth', 0.13); this._tone(470, 210, 0.17, 'sawtooth', 0.13, 0.16); }
+      deflate() { this._tone(720, 110, 0.75, 'triangle', 0.16); this._tone(980, 1300, 0.12, 'sine', 0.08, 0.8); }
+      tumble() { [420, 560, 380, 250].forEach((f, i) => this._tone(f, f * 0.7, 0.13, 'triangle', 0.13, i * 0.14)); }
+      pop() { this._tone(260, 900, 0.1, 'sine', 0.2); this._tone(300, 180, 0.12, 'triangle', 0.14, 0.95); }
+      rattle() { for (let i = 0; i < 7; i++) this._tone(340 + (i % 3) * 110, 180, 0.05, 'square', 0.06, i * 0.09); }
       win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this._tone(f, f, 0.34, 'triangle', 0.12, i * 0.11)); }
       lose() { [392, 349.23, 293.66].forEach((f, i) => this._tone(f, f * 0.96, 0.32, 'triangle', 0.1, i * 0.12)); }
     }
@@ -1353,6 +1366,7 @@
       const leftFoot = new THREE.Group(), rightFoot = new THREE.Group();
       const weaponArm = new THREE.Group();
       const muzzlePoint = new THREE.Object3D();
+      const extras = { hat: null, scales: [] };
 
       const accent = matOpaque(slotHex);
       const eyeMat = matOpaque(0x261f2d, { rawMap: true, roughness: 0.25 });
@@ -1437,6 +1451,7 @@
         add(headGroup, ball(0.42), face, 0, -0.02, 0, 1.03, 0.98, 1.0);
         addFace(headGroup, -0.04, 0.385, 0.16, 0.07, 0.28, -0.15, 0.31);
         const sm = add(headGroup, new THREE.TorusGeometry(0.05, 0.016, 8, 16, Math.PI), eyeMat, 0, -0.13, 0.41); sm.rotation.z = Math.PI;
+        const hatFrom = headGroup.children.length;
         add(headGroup, new THREE.SphereGeometry(0.5, 26, 16, 0, Math.PI * 2, 0, Math.PI / 2), cap, 0, 0.13, 0, 1, 0.86, 1);
         for (let r = 0; r < 3; r++) {
           const a = 0.32 + r * 0.36, n = 12 - r * 3;
@@ -1448,6 +1463,9 @@
         const rimC = add(headGroup, new THREE.TorusGeometry(0.47, 0.075, 12, 28), bark, 0, 0.14, 0); rimC.rotation.x = Math.PI / 2;
         const stem = add(headGroup, new THREE.CylinderGeometry(0.04, 0.06, 0.26, 8), bark, 0.02, 0.65, 0); stem.rotation.z = -0.18;
         const lf = add(headGroup, ball(0.13), leaf, 0.2, 0.72, 0, 1.5, 0.28, 0.75); lf.rotation.z = 0.3;
+        extras.hat = new THREE.Group();
+        headGroup.children.slice(hatFrom).forEach(c => extras.hat.add(c));
+        headGroup.add(extras.hat);
         addBlaster(sage, 0x5b3b28, 0.47, 0.76);
       } else if (charId === 'ordek') {
         // ÖRDEK — tombul sarı gövde, turuncu gaga, perdeli ayaklar, slot renginde fular
@@ -1487,6 +1505,7 @@
             const th = (i / n) * Math.PI * 2 + k * 0.4;
             const sc = add(headGroup, new THREE.SphereGeometry(r, 10, 8), k % 2 ? dark : cone, Math.sin(th) * rad, y, Math.cos(th) * rad, 0.95, 0.42, 1.0);
             sc.rotation.order = 'YXZ'; sc.rotation.y = th; sc.rotation.x = 0.35;
+            extras.scales.push(sc);
           }
         });
         [-1, 1].forEach(s => { const n = add(headGroup, ball(0.1), pine, s * 0.1, 0.82, 0, 1.4, 0.3, 0.6); n.rotation.z = s * 0.55; });
@@ -1520,7 +1539,7 @@
         addBlaster(lav, 0x6e472f, 0.56, 0.7);
       }
 
-      return { root, bodyGroup, headGroup, leftFoot, rightFoot, weaponArm, muzzlePoint, shieldHalo, walkPhase: 0, popTimer: 0, hitAnim: 0, recoil: 0 };
+      return { charId, headBase: headGroup.position.clone(), hat: extras.hat, scales: extras.scales, root, bodyGroup, headGroup, leftFoot, rightFoot, weaponArm, muzzlePoint, shieldHalo, walkPhase: 0, popTimer: 0, hitAnim: 0, recoil: 0 };
     }
 
     // Sahneden çıkan figürün belleğini boşalt (dokular ortak, onlara dokunma)
@@ -1662,6 +1681,16 @@
         const a = Math.random() * Math.PI * 2;
         const sp = speed * (0.4 + Math.random() * 0.8);
         particles.push({ mesh: m, vx: Math.cos(a) * sp, vy: 1.6 + Math.random() * 2.8, vz: Math.sin(a) * sp, life: 0.55 + Math.random() * 0.3, max: 0.85 });
+      }
+    }
+
+    // Tüy / pul: hafifçe dönerek yavaş süzülen parçacıklar
+    function flutter(x, y, z, hex, count = 10, g = 1.6) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(puffGeo, matOpaque(hex, { rawMap: true, roughness: 0.92 }));
+        m.position.set(x, y, z); m.rotation.set(Math.random() * 3, Math.random() * 6, 0); scene.add(m);
+        const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.5, life = 1.2 + Math.random() * 0.8;
+        particles.push({ mesh: m, vx: Math.cos(a) * sp, vy: 1.4 + Math.random() * 1.6, vz: Math.sin(a) * sp, life, max: life, g, flat: true, spin: 3 + Math.random() * 5 });
       }
     }
 
@@ -1901,6 +1930,7 @@
       void ui.banner.offsetWidth;
       ui.bannerTitle.textContent = title;
       ui.bannerSub.textContent = sub;
+      const tb = document.getElementById('bannerTitles'); tb.textContent = ''; tb.classList.add('hidden');
       ui.banner.classList.add('banner-anim');
       state.bannerTimer = setTimeout(() => ui.banner.classList.add('hidden'), ms);
     }
@@ -2018,7 +2048,7 @@
       return (Array.isArray(list) ? list : []).slice(0, MAX_PLAYERS).map(p => ({
         id: String(p.id), slot: num(p.slot) & 3, name: sanitizeName(p.name, 'Oyuncu'),
         char: CHAR_IDS.includes(p.char) ? p.char : 'peekaboo',
-        score: num(p.score), x: num(p.x), z: num(p.z), angle: num(p.angle),
+        score: num(p.score), wins: clamp(Math.floor(num(p.wins)), 0, 999), x: num(p.x), z: num(p.z), angle: num(p.angle),
         locked: !!p.locked, alive: !!p.alive,
         upgrade: UPGRADES.some(u => u.id === p.upgrade) ? p.upgrade : null
       }));
@@ -2097,7 +2127,7 @@
               <span class="w-3 h-3 rounded-full shrink-0" style="background:${col.css}"></span>
               <div class="min-w-0 flex-1">
                 <div class="text-xs font-extrabold text-[#2e2924] truncate">${p.name}${meTag}</div>
-                <div class="text-[10px] font-semibold text-[#6e6052]">${CHAR_LABELS[p.char] || p.char} · ${col.name}</div>
+                <div class="text-[10px] font-semibold text-[#6e6052]">${CHAR_LABELS[p.char] || p.char} · ${col.name}${p.wins ? ` · 🌙 ${p.wins}` : ''}</div>
               </div>
               <span class="px-1.5 py-0.5 rounded-md bg-[#6f8a75]/18 text-[#6f8a75] text-[9px] font-extrabold">Hazır</span>
             </div>
@@ -2150,7 +2180,13 @@
       return -1;
     }
 
+    const leftWins = new Map();
+    function restoreWins(p) {
+      if (p.wins || !leftWins.has(p.name) || /^Oyuncu( \d)?$/.test(p.name)) return;
+      p.wins = leftWins.get(p.name); leftWins.delete(p.name);
+    }
     async function hostRoom(attempt = 0) {
+      leftWins.clear();
       sfx.unlock(); sfx.click();
       cleanupNet();
       state.mode = 'host';
@@ -2223,6 +2259,7 @@
                 char: CHAR_IDS.includes(msg.char) ? msg.char : 'peekaboo',
                 score: 0, x: 0, z: 0, angle: 0, locked: false, alive: true, upgrade: null
               });
+              restoreWins(state.players[state.players.length - 1]);
               addLog(`Oyuncu katıldı: ${gid} (Slot ${slot + 1})`);
             }
             hostConns.set(gid, incoming);
@@ -2241,6 +2278,7 @@
             const p = state.players.find(pl => pl.id === gid);
             if (p) {
               p.name = sanitizeName(msg.name, `Oyuncu ${p.slot + 1}`);
+              restoreWins(p);
               broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
               renderLobbySlots();
             }
@@ -2269,6 +2307,7 @@
           if (idx !== -1) {
             const left = state.players[idx];
             state.players.splice(idx, 1);
+            if (left.wins) leftWins.set(left.name, left.wins);
             addLog(`Oyuncu ayrıldı: ${left.name}`);
             if (state.phase === 'LOBBY') {
               broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
@@ -2595,7 +2634,7 @@
         const p = state.players.find(x => x.id === pid);
         if (!p) { fig.root.visible = false; return; }
         fig.hitAnim = 0;
-        fig.bodyGroup.rotation.set(0, 0, 0);
+        resetPose(fig);
         fig.root.position.set(p.x || 0, 0, p.z || 0);
         fig.root.rotation.y = p.angle || 0;
         fig.root.visible = !!(p.alive && pid === state.myId);
@@ -2681,6 +2720,58 @@
       if (state.orb) { state.orb.taken = true; burst(state.orb.x, 0.7, state.orb.z, up.color, 14, 4.2); }
       if (p.id === state.myId) showBanner(`${up.icon} ${up.name}`, up.desc, 1400);
       updateHud();
+    }
+
+    // Tur sonu unvanları: host seçer, herkes aynı listeyi görür
+    const TITLES = {
+      duvar: '🧱 Duvar Avcısı', ikili: '🎳 Bir Taşla İki Kuş', nisan: '🎯 Keskin Nişancı', burun: '👃 Burun Buruna',
+      yelek: '🥫 Teneke Kahraman', kose: '📐 Kendi Köşesinde Öldü', kipirdamadi: '🗿 Yerinden Kıpırdamadı', kilpayi: '💨 Kıl Payı'
+    };
+    function pickTitles(shots, alivePlayers, killed, killOrder, shieldBroken, deadHeat, half) {
+      const out = [];
+      const give = (id, key) => { if (out.length < 2 && !out.some(o => o.id === id)) out.push({ id, key }); };
+      if (!deadHeat) {
+        killOrder.forEach(k => {
+          const sh = shots.find(x => x.shooterId === k.shooterId);
+          if (killOrder.filter(o => o.shooterId === k.shooterId).length > 1) give(k.shooterId, 'ikili');
+          else if (!k.isBlast && sh.path.length > 1) give(k.shooterId, 'duvar');
+          else if (!k.isBlast) {
+            const d = Math.hypot(sh.ex - sh.sx, sh.ez - sh.sz);
+            if (d > half * 1.1) give(k.shooterId, 'nisan'); else if (d < 1.6) give(k.shooterId, 'burun');
+          }
+        });
+        killOrder.forEach(k => {
+          const v = alivePlayers.find(p => p.id === k.targetId);
+          if (!v) return;
+          if (Math.min(Math.abs(v.x), Math.abs(v.z)) > half - 1.8) give(v.id, 'kose');
+          else if (Math.hypot(v.x, v.z) < 0.25) give(v.id, 'kipirdamadi');
+        });
+      }
+      alivePlayers.forEach(v => {
+        if (killed.has(v.id)) return;
+        if (shieldBroken.has(v.id)) { give(v.id, 'yelek'); return; }
+        const grazed = shots.some(sh => sh.shooterId !== v.id && sh.path.some(g => {
+          const dx = Math.sin(g.angle), dz = Math.cos(g.angle), len = Math.hypot(g.ex - g.sx, g.ez - g.sz);
+          const along = (v.x - g.sx) * dx + (v.z - g.sz) * dz;
+          return along > 0 && along < len && Math.abs((v.x - g.sx) * dz - (v.z - g.sz) * dx) < HIT_RADIUS + 0.45;
+        }));
+        if (grazed) give(v.id, 'kilpayi');
+      });
+      return out;
+    }
+    function showTitles(list) {
+      const box = document.getElementById('bannerTitles');
+      (Array.isArray(list) ? list : []).slice(0, 2).forEach(o => {
+        const p = state.players.find(pl => pl.id === o.id);
+        if (!p || !Object.prototype.hasOwnProperty.call(TITLES, o.key)) return;
+        const el = document.createElement('span');
+        el.className = 'title-chip';
+        el.style.borderColor = SLOT_COLORS[p.slot % 4].css;
+        el.textContent = `${p.name}: ${TITLES[o.key]}`;
+        box.appendChild(el);
+      });
+      box.classList.toggle('hidden', !box.children.length);
+      return box.children.length;
     }
 
     function resolveRoundShots() {
@@ -2861,6 +2952,7 @@
         summaryText,
         shieldBrokenIds: Array.from(shieldBroken),
         killedIds: Array.from(killed),
+        titles: pickTitles(shots, alivePlayers, killed, killOrder, shieldBroken, deadHeat, half),
         playersState
       };
     }
@@ -2972,6 +3064,12 @@
       } else {
         showBanner('PUAN!', fd.summaryText || 'Harita sıfırlanıyor', 2000);
       }
+      // Unvan varsa okunacak kadar beklet
+      if (showTitles(fd.titles)) {
+        state.timer += 0.7;
+        clearTimeout(state.bannerTimer);
+        state.bannerTimer = setTimeout(() => ui.banner.classList.add('hidden'), state.timer * 1000);
+      }
     }
 
     function afterOutcome() {
@@ -2985,6 +3083,9 @@
         clearNameTags();
         ui.upgradeBar.classList.add('hidden');
         const winner = leaders[0];
+        winner.wins = (winner.wins || 0) + 1;
+        const wf = activeFigs.get(winner.id);
+        if (wf) { wf.hitAnim = 0; resetPose(wf); }
         const iWon = winner.id === state.myId;
         if (iWon) sfx.win(); else sfx.lose();
         document.getElementById('winnerTitle').textContent = iWon ? 'KAZANDIN!' : `${winner.name} KAZANDI!`;
@@ -3000,6 +3101,8 @@
             </div>
           `;
         }).join('');
+        document.getElementById('nightScore').innerHTML = [...state.players].sort((a, b) => (b.wins || 0) - (a.wins || 0)).map(p => `
+          <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2e2924]"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${SLOT_COLORS[p.slot % 4].css}"></span>${p.name} <span class="font-mono-num text-[#c45742]">${p.wins || 0}</span></span>`).join('');
         ui.gameOver.classList.remove('hidden'); ui.gameOver.classList.add('flex');
         return;
       }
@@ -3072,6 +3175,92 @@
     const clock = new THREE.Clock();
     const camPosT = new THREE.Vector3(0, 22, 16), camLookT = new THREE.Vector3(0, 0, 1.2), camLookCur = new THREE.Vector3(0, 0, 1.2);
 
+    function resetPose(fig) {
+      const b = fig.bodyGroup, h = fig.headGroup;
+      b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1);
+      h.position.copy(fig.headBase); h.rotation.set(0, 0, 0); h.scale.set(1, 1, 1);
+      fig.leftFoot.rotation.set(0, 0, 0); fig.rightFoot.rotation.set(0, 0, 0);
+      if (fig.hat) { fig.hat.position.set(0, 0, 0); fig.hat.rotation.set(0, 0, 0); }
+      fig.scales.forEach(sc => { sc.visible = true; });
+    }
+    // Gövdeyi ayağından değil ortasından döndür (yerin içine girmesin)
+    const BODY_MID = 0.65;
+    function tipBack(b, th, lift = 0) {
+      b.rotation.x = th;
+      b.position.set(0, BODY_MID * (1 - Math.cos(th)) + lift, -BODY_MID * Math.sin(th));
+    }
+    function deathStart(fig, p) {
+      fig.hitAnim = 0.01;
+      if (fig.charId === 'ordek') { sfx.quack(); flutter(p.x, 1.0, p.z, 0xf7d766, 18); }
+      else if (fig.charId === 'kozalak') sfx.rattle();
+      else if (fig.charId === 'palamut') sfx.pop();
+      else if (fig.charId === 'takla') sfx.tumble();
+      else sfx.deflate();
+    }
+    function deathPose(fig, p, d) {
+      const b = fig.bodyGroup, h = fig.headGroup, e = 1 - (1 - d) * (1 - d);
+      if (fig.charId === 'ordek') {
+        // Sırtüstü düşüp yerde fırıldak gibi döner, ayaklar havada
+        const f = Math.min(1, d * 3);
+        tipBack(b, -1.45 * f, 0.5 * Math.sin(f * Math.PI) - 0.16 * f);
+        fig.root.rotation.y = p.angle + e * Math.PI * 5;
+        fig.leftFoot.rotation.x = Math.sin(d * 42) * 0.8 * (1 - d); fig.rightFoot.rotation.x = -fig.leftFoot.rotation.x;
+      } else if (fig.charId === 'kozalak') {
+        // Titrer, pullarını döker, sonra yana devrilir
+        const n = Math.min(fig.scales.length, Math.floor(d * 1.5 * fig.scales.length));
+        fig.scales.forEach((sc, i) => {
+          if (i < n && sc.visible) { sc.visible = false; flutter(p.x, 1.6, p.z, i % 2 ? 0x8a5a3a : 0x5f3b26, 1, 4); }
+        });
+        const k = clamp((d - 0.6) / 0.3, 0, 1), th = 1.4 * k * k;
+        b.rotation.z = th;
+        b.position.set(BODY_MID * Math.sin(th) + Math.sin(d * 70) * 0.06 * (1 - k), BODY_MID * (1 - Math.cos(th)) - 0.18 * k, 0);
+      } else if (fig.charId === 'palamut') {
+        // Şapkası havaya fırlar, sersemler, sırtüstü yatar
+        if (fig.hat) { fig.hat.position.y = 1.5 * Math.sin(Math.min(1, d / 0.85) * Math.PI); fig.hat.rotation.y = d * 16; fig.hat.rotation.z = 0.3 * e; }
+        const k = clamp((d - 0.62) / 0.3, 0, 1);
+        tipBack(b, -1.45 * k * k, -0.16 * k);
+        b.rotation.z = Math.sin(d * 20) * 0.22 * (1 - k);
+      } else if (fig.charId === 'takla') {
+        // Adının hakkını verir: havada geri takla, sonra sırtüstü
+        tipBack(b, -e * (Math.PI * 2 + 1.45), Math.sin(d * Math.PI) * 1.1 - 0.18 * e);
+      } else {
+        // Peekaboo: balon gibi söner, filizi havada süzülüp geri konar
+        const sy = 1 - 0.68 * e, sx = 1 + 0.32 * e;
+        b.scale.set(sx, sy, sx); b.position.y = 0;
+        h.scale.set(1 / sx, 1 / sy, 1 / sx);
+        h.position.set(Math.sin(d * 11) * 0.3 * (1 - d) / sx, (fig.headBase.y * sy + 1.35 * Math.sin(d * Math.PI)) / sy, 0);
+        h.rotation.y = e * 9; h.rotation.z = Math.sin(d * 11) * 0.3 * (1 - d);
+      }
+    }
+    function victoryDance(fig, p, t) {
+      const b = fig.bodyGroup, h = fig.headGroup, beat = t * 7, hop = Math.abs(Math.sin(beat));
+      if (fig.charId === 'takla') {
+        // Üst üste geri takla
+        const c = (t * 0.85) % 1, k = clamp((c - 0.2) / 0.6, 0, 1), th = -Math.PI * 2 * (k * k * (3 - 2 * k));
+        tipBack(b, th, Math.sin(k * Math.PI) * 0.95);
+      } else if (fig.charId === 'ordek') {
+        // Paytak ördek dansı
+        b.rotation.z = Math.sin(beat) * 0.32; b.position.set(Math.sin(beat) * 0.16, hop * 0.14, 0);
+        h.rotation.z = -Math.sin(beat) * 0.35; h.position.z = fig.headBase.z + Math.max(0, Math.sin(beat * 2)) * 0.12;
+        fig.leftFoot.rotation.x = Math.sin(beat) * 0.9; fig.rightFoot.rotation.x = -Math.sin(beat) * 0.9;
+      } else if (fig.charId === 'palamut') {
+        // Topaç gibi döner, şapkasıyla selam verir
+        fig.root.rotation.y = p.angle + t * 8;
+        b.position.y = hop * 0.16;
+        if (fig.hat) { fig.hat.position.y = Math.max(0, Math.sin(t * 3.2)) * 0.6; fig.hat.rotation.y = -t * 5; }
+      } else if (fig.charId === 'kozalak') {
+        // Twist + tepinme
+        b.rotation.y = Math.sin(beat) * 0.75; h.rotation.y = -Math.sin(beat) * 0.9;
+        const sq = 1 - hop * 0.13; b.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+        fig.leftFoot.rotation.x = Math.max(0, Math.sin(beat)) * -0.9; fig.rightFoot.rotation.x = Math.max(0, -Math.sin(beat)) * -0.9;
+      } else {
+        // Peekaboo: jöle gibi zıplar, filizini sallar
+        const sq = 0.84 + hop * 0.26; b.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+        b.position.y = hop * 0.55; b.rotation.z = Math.sin(beat) * 0.16;
+        h.rotation.z = Math.sin(beat * 2) * 0.38; h.rotation.y = Math.sin(beat) * 0.8;
+      }
+    }
+
     function animFig(fig, p, moving, dt, t, victory = false) {
       fig.root.position.set(p.x, 0, p.z);
       fig.root.rotation.y = p.angle;
@@ -3086,12 +3275,11 @@
       fig.weaponArm.position.z = 0.12 - fig.recoil * 0.18;
 
       if (fig.hitAnim > 0) {
-        fig.hitAnim = Math.min(1, fig.hitAnim + dt * 3.0);
-        fig.bodyGroup.rotation.x = -Math.sin(fig.hitAnim * Math.PI * 0.5) * 1.1;
-        fig.bodyGroup.position.y = Math.sin(fig.hitAnim * Math.PI) * 0.42;
+        fig.hitAnim = Math.min(1, fig.hitAnim + dt * 0.95);
+        deathPose(fig, p, fig.hitAnim);
         return;
       }
-      if (victory) { fig.bodyGroup.position.y = Math.abs(Math.sin(t * 7)) * 0.52; return; }
+      if (victory) { victoryDance(fig, p, t); return; }
       if (moving) {
         fig.walkPhase += dt * 13;
         const sw = Math.sin(fig.walkPhase);
@@ -3168,10 +3356,16 @@
       }
 
       for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i]; p.life -= dt; p.vy -= 9 * dt;
+        const p = particles[i]; p.life -= dt; p.vy -= (p.g || 9) * dt;
         p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
-        p.mesh.scale.setScalar(Math.max(0.01, p.life / p.max));
-        if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+        const ps = Math.max(0.01, p.life / p.max);
+        if (p.flat) {
+          const k = Math.min(1, ps * 2.5);
+          p.mesh.scale.set(0.55 * k, 0.16 * k, 1.1 * k);
+          p.mesh.rotation.y += p.spin * dt; p.mesh.rotation.x += p.spin * 0.6 * dt;
+          if (p.mesh.position.y < 0.16) { p.mesh.position.y = 0.16; p.vx = p.vz = p.spin = 0; }
+        } else p.mesh.scale.setScalar(ps);
+        if (p.life <= 0) { scene.remove(p.mesh); p.mesh.material.dispose(); particles.splice(i, 1); }
       }
 
       if (state.phase === 'LOBBY') {
@@ -3216,6 +3410,8 @@
         let moving = false;
 
         if (me && me.alive && state.phase === 'STEALTH') {
+          // Alan küçülürken kimse duvarın içinde/dışında kalmasın
+          me.x = clamp(me.x, -lim, lim); me.z = clamp(me.z, -lim, lim);
           let mx = 0, mz = 0;
           if (keys['KeyW'] || keys['arrowup']) mz -= 1;
           if (keys['KeyS'] || keys['arrowdown']) mz += 1;
@@ -3352,8 +3548,8 @@
             state.hitstop = 0.12; sfx.hit();
             state.fireData.killedIds.forEach(tid => {
               const tf = activeFigs.get(tid);
-              if (tf) tf.hitAnim = 0.01;
               const tp = state.players.find(pl => pl.id === tid);
+              if (tf && tp) deathStart(tf, tp);
               if (tp) burst(tp.x, MUZZLE_Y, tp.z, 0xc48823, 20, 6);
             });
           } else {
@@ -3373,8 +3569,12 @@
         const sorted = [...state.players].sort((a, b) => b.score - a.score);
         const wp = sorted[0];
         state.players.forEach(p => { const f = activeFigs.get(p.id); if (f) { f.root.visible = true; animFig(f, p, false, dt, t, p.id === wp.id); } });
-        camPosT.set(wp.x + Math.sin(t * 0.6) * 6.5, 4.0, wp.z + Math.cos(t * 0.6) * 6.5);
-        camLookT.set(wp.x, 1.0, wp.z);
+        const ga = Math.sin(t * 0.35) * 0.7, wide = window.innerWidth >= 640;
+        const gd = wide ? 6.5 * Math.max(1, 1.35 / camera.aspect) : 8;
+        camPosT.set(wp.x + Math.sin(ga + wp.angle) * gd, 3.4, wp.z + Math.cos(ga + wp.angle) * gd);
+        // Kart sağda (dar ekranda altta): kazanan boş kalan tarafta dans etsin
+        const off = wide ? (480 / window.innerWidth) * 0.344 * gd * camera.aspect : 0;
+        camLookT.set(wp.x + Math.cos(ga + wp.angle) * off, wide ? 1.0 : -0.9, wp.z - Math.sin(ga + wp.angle) * off);
       }
 
       const spd = (state.phase === 'FIRE' && state.killcam && !state.impactDone) ? 10 : 5.5;
