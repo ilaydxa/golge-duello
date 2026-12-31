@@ -7,6 +7,7 @@
   <title>Gölge Düello 3D — 2–8 Oyuncu</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -2707,9 +2708,40 @@
     function poseBrows(fig, k) {
       fig.brows.forEach(m => { m.visible = k > 0.03; m.scale.set(m.userData.w * (0.4 + 0.6 * k), 0.0135, 0.014); m.rotation.z = m.userData.sd * 0.42 * k; });
     }
+    /* Hazır 3B modeller (models/*.glb): kemikleri ve ağırlıkları dosyanın içinde, adları poseRig ile aynı.
+       İnene kadar (ya da inmezse) kodla çizilen karakter görünür. */
+    const HAT_W = 0.89, GLB = {};
+    function loadModels() {
+      if (!THREE.GLTFLoader) return;
+      const ld = new THREE.GLTFLoader();
+      const one = (id) => new Promise(done => ld.load('models/' + id + '.glb', (g) => {
+        const rig = g.scene.userData.rig, body = g.scene.getObjectByName('body'), wp = g.scene.getObjectByName('weapon');
+        if (rig && body) {
+          const mat = body.material; mat.metalnessMap = mat.roughnessMap; mat.metalness = 0.3; mat.side = THREE.FrontSide;
+          const wmat = mat.clone(); mat.skinning = true;
+          if (mat.map) mat.map.anisotropy = 4;
+          GLB[id] = { rig, body: body.geometry, weapon: wp && wp.geometry, wmat, M: { D: { ...CHAR_RIG[id], brow: rig.eyes.map((e, i) => { const yaw = Math.atan2(e[0] * 0.8, e[2]); return [e[0], e[1] + rig.eyeR[1] * 1.12, e[2] + 0.03, yaw, rig.eyeR[0], i ? 1 : -1]; }) }, geos: { glb: body.geometry } } };
+          RIG_MAT['glb_' + id] = mat; swapFigs(id);
+        }
+        done();
+      }, undefined, () => done()));
+      one(state.myChar).then(() => Promise.all(CHAR_IDS.filter(c => c !== state.myChar).map(one)));
+    }
+    // Model indi: ekrandaki aynı karakterleri yenisiyle değiştir
+    function swapFigs(id) {
+      if (state.myChar === id) { if (roomPrev) roomPrev.key = ''; refreshPreview(); }
+      activeFigs.forEach((old, pid) => {
+        if (old.charId !== id) return;
+        const p = state.players.find(q => q.id === pid); if (!p) return;
+        const f = buildFigurine(id, SLOT_COLORS[p.slot % SLOT_COLORS.length].hex);
+        f.root.position.copy(old.root.position); f.root.rotation.y = old.root.rotation.y; f.root.visible = old.root.visible;
+        f.A = old.A; f.hitAnim = old.hitAnim; f.recoil = old.recoil; f.popTimer = old.popTimer; f.shieldHalo.visible = old.shieldHalo.visible;
+        scene.remove(old.root); disposeFig(old); scene.add(f.root); activeFigs.set(pid, f);
+      });
+    }
     function buildFigurine(charId, slotHex) {
       if (!CHAR_RIG[charId]) charId = 'peekaboo';
-      const M = charModel(charId), root = new THREE.Group();
+      const glb = GLB[charId], M = glb ? glb.M : charModel(charId), root = new THREE.Group();
       const shadowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), new THREE.MeshBasicMaterial({ color: 0x2e2924, transparent: true, opacity: 0.22, depthWrite: false }));
       shadowDisc.rotation.x = -Math.PI / 2; shadowDisc.position.y = 0.11; root.add(shadowDisc);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.84, 56), matOpaque(slotHex, { rawMap: true, roughness: 0.84 }));
@@ -2719,15 +2751,19 @@
 
       const bodyGroup = new THREE.Group(), model = new THREE.Group(); root.add(bodyGroup); bodyGroup.add(model); model.position.y = 0.11;
       const B = {}, list = [], abs = {}, rig = new THREE.Bone();
-      M.bones.forEach(([n, par, x, y, z]) => {
+      if (glb) glb.rig.bones.forEach(([n, par, l]) => {
+        const b = new THREE.Bone(); b.name = n; abs[n] = [l[0] + (par ? abs[par][0] : 0), l[1] + (par ? abs[par][1] : 0), l[2] + (par ? abs[par][2] : 0)];
+        b.position.set(...l); (par ? B[par] : rig).add(b); b.userData.rest = b.position.clone(); B[n] = b; list.push(b);
+      });
+      else M.bones.forEach(([n, par, x, y, z]) => {
         const b = new THREE.Bone(); b.name = n; abs[n] = [x, y, z]; const o = par ? abs[par] : [0, 0, 0];
         b.position.set(x - o[0], y - o[1], z - o[2]); (par ? B[par] : rig).add(b); b.userData.rest = b.position.clone(); B[n] = b; list.push(b);
       });
       rig.updateMatrixWorld(true);
-      const skeleton = new THREE.Skeleton(list), ident = new THREE.Matrix4(); let fur = null;
+      const skeleton = new THREE.Skeleton(list, glb ? glb.rig.bones.map(q => new THREE.Matrix4().fromArray(q[3])) : undefined), ident = new THREE.Matrix4(); let fur = null;
       model.add(rig);
       for (const k in M.geos) {
-        const m = new THREE.SkinnedMesh(M.geos[k], RIG_MAT[k]); m.bind(skeleton, ident); m.frustumCulled = false; m.userData.shared = true;
+        const m = new THREE.SkinnedMesh(M.geos[k], RIG_MAT[k === 'glb' ? 'glb_' + charId : k]); m.bind(skeleton, ident); m.frustumCulled = false; m.userData.shared = true;
         m.castShadow = k !== 'shell' && k !== 'eye'; model.add(m);
         if (k === 'shell') { fur = m; m.onBeforeRender = () => {}; }
       }
@@ -2736,13 +2772,14 @@
         const m = new THREE.Mesh(browGeo, browMat); m.userData.shared = true; m.userData.sd = sd; m.userData.w = rx * 1.5; m.visible = false;
         m.position.set(x - abs.head[0], y - abs.head[1], z - abs.head[2]); m.rotation.order = 'YXZ'; m.rotation.y = yaw; B.head.add(m); return m;
       });
-      const horn = new THREE.Group(), W = WEAPONS[charId];
+      const horn = new THREE.Group(), W = glb ? {} : WEAPONS[charId];
       for (const k in W) { const m = new THREE.Mesh(W[k], RIG_MAT[k]); m.castShadow = true; m.userData.shared = true; horn.add(m); }
-      horn.position.set(0, -0.045, 0.012); B.hanR.add(horn);
-      const muzzlePoint = new THREE.Object3D(); muzzlePoint.position.y = -0.42; horn.add(muzzlePoint);
+      horn.position.set(0, glb ? 0 : -0.045, glb ? 0 : 0.012); B.hanR.add(horn);
+      if (glb && glb.weapon) { const m = new THREE.Mesh(glb.weapon, glb.wmat); m.castShadow = true; m.userData.shared = true; horn.add(m); }
+      const muzzlePoint = new THREE.Object3D(); muzzlePoint.position.y = glb ? -glb.rig.muzzle : -0.42; horn.add(muzzlePoint);
 
-      if (B.hat) B.hat.scale.set(0.89, 1, 0.89); // şapka isabet alanından taşmasın
-      return { charId, D: M.D, root, bodyGroup, model, B, skeleton, horn, fur, brows, muzzlePoint, shieldHalo, hat: B.hat || null, sprout: B.stem || null,
+      if (B.hat && !glb) B.hat.scale.set(HAT_W, 1, HAT_W); // şapka isabet alanından taşmasın
+      return { charId, glb: !!glb, D: M.D, root, bodyGroup, model, B, skeleton, horn, fur, brows, muzzlePoint, shieldHalo, hat: B.hat || null, sprout: B.stem || null,
         scales: list.filter(b => /^sc\d/.test(b.name)), popTimer: 0, hitAnim: 0, recoil: 0, A: newAnimState() };
     }
 
@@ -5169,7 +5206,7 @@
         B.leafL.rotation.set(-S.x * 0.35, 0, -S.x * 0.75 + S.z * 0.35 + w); B.leafR.rotation.set(-S.x * 0.35, 0, S.x * 0.75 + S.z * 0.35 + w);
       } else if (id === 'takla') {
         const wag = Math.sin(t * 2.3) * 0.13 * idle + s * 0.2 * mv + Math.sin(t * 12) * 0.35 * W.vic;
-        B.tail1.rotation.set(S.x * 0.3 - 0.1 * W.run - 1.45 * W.dead, wag * 0.6 - S.z * 0.5, 0); B.tail2.rotation.set(S.x * 0.4, wag * 0.8 - S.z * 0.5, 0); B.tail3.rotation.set(S.x * 0.5, wag - S.z * 0.5, wag * 0.4);
+        B.tail1.rotation.set(S.x * 0.3 - 0.1 * W.run - (fig.glb ? 0.12 : 1.45) * W.dead, wag * 0.6 - S.z * 0.5, 0); B.tail2.rotation.set(S.x * 0.4, wag * 0.8 - S.z * 0.5, 0); B.tail3.rotation.set(S.x * 0.5, wag - S.z * 0.5, wag * 0.4);
         const tw = Math.max(0, Math.sin(t * 0.7) - 0.96) * Math.sin(t * 34) * 5;
         B.earL.rotation.set(-S.x * 0.22, 0, S.x * 0.14 + tw); B.earR.rotation.set(-S.x * 0.22, 0, -S.x * 0.14);
       } else if (id === 'ordek') {
@@ -5188,7 +5225,7 @@
       const b = fig.bodyGroup;
       b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1);
       fig.skeleton.bones.forEach(n => { n.position.copy(n.userData.rest); n.rotation.set(0, 0, 0); n.scale.set(1, 1, 1); });
-      if (fig.B.hat) fig.B.hat.scale.set(0.89, 1, 0.89);
+      if (fig.B.hat && !fig.glb) fig.B.hat.scale.set(HAT_W, 1, HAT_W);
       const w = fig.A.w, a = fig.A; w.dead = w.vic = 0; a.px = null; a.vx = a.vz = a.spd = a.puff = a.flinch = 0; a.jt = a.wt = -1;
     }
     // Gövdeyi ayağından değil ortasından döndür (yerin içine girmesin)
@@ -5914,6 +5951,7 @@
         if (localStorage.getItem('gd_dark_mode') === '1') applyTheme(true);
       } catch (e) {}
       loadProfile();
+      loadModels();
       updateWinScoreUI();
       updateFastModeUI();
       applyFittedCameraInstant(ARENA_STAGES[0]);
