@@ -438,6 +438,17 @@
   </div>
 
   <!-- Ev düğmesi menüsü -->
+  <div id="kickMenu" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#2e2924]/35" role="dialog" aria-modal="true">
+    <div class="glass-card rounded-3xl w-full max-w-xs p-5 text-center">
+      <h3 class="text-lg font-extrabold text-[#2e2924]">Emin misin?</h3>
+      <p id="kickText" class="mt-1 text-xs font-semibold text-[#6e6052]"></p>
+      <div class="mt-4 flex gap-2">
+        <button id="btnKickNo" class="btn-soft flex-1 rounded-xl py-2.5 text-sm font-extrabold">Vazgeç</button>
+        <button id="btnKickYes" class="btn-terra flex-1 rounded-xl py-2.5 text-sm font-extrabold">Odadan at</button>
+      </div>
+    </div>
+  </div>
+
   <div id="homeMenu" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#2e2924]/35">
     <div class="glass-card rounded-3xl w-full max-w-xs p-5 text-center">
       <h3 class="text-lg font-extrabold text-[#2e2924]">Oyun Menüsü</h3>
@@ -541,6 +552,13 @@
 
       <div class="mt-3.5 pt-3 border-t border-[#e0d4c0] space-y-2">
         <div class="flex items-center justify-between">
+          <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Oyun modu</span>
+          <div class="flex gap-1">
+            <button data-teamsize="0" class="team-btn seg-btn active rounded-lg px-2 py-0.5 text-[10px] font-extrabold">Tek</button>
+            <button data-teamsize="4" class="team-btn seg-btn rounded-lg px-2 py-0.5 text-[10px] font-extrabold">Takımlı</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
           <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Kaç puanda bitsin?</span>
           <div class="flex gap-1">
             <button data-winscore="1" class="ws-btn seg-btn rounded-lg px-2 py-0.5 text-[10px] font-extrabold">1</button>
@@ -642,10 +660,18 @@
           <div class="flex gap-1.5">
             <input id="lobbyNickInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Adını yaz"
               class="flex-1 bg-white/95 border border-[#d0c2aa] focus:border-[#2e2924] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#2e2924] outline-none" />
-            <button id="btnUpdateNick" class="btn-soft rounded-xl px-3 py-1.5 text-[11px] font-extrabold">Kaydet</button>
           </div>
         </div>
 
+        <div id="hostModeBox" class="hidden mb-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Oyun modu</span>
+            <div class="flex gap-1">
+              <button data-teamsize="0" class="team-btn seg-btn active rounded-lg px-2.5 py-1 text-[11px] font-extrabold">Tek</button>
+              <button data-teamsize="4" class="team-btn seg-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold">Takımlı</button>
+            </div>
+          </div>
+        </div>
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Oyuncular</span>
           <span id="lobbyCountBadge" class="text-[10px] font-mono-num font-extrabold text-[#2e2924]">1/8</span>
@@ -670,7 +696,7 @@
         </div>
 
         <div id="guestWinScoreInfo" class="hidden mt-2.5 text-center text-[11px] font-bold text-[#6e6052]">
-          Bitiş: <span id="guestWinScoreVal" class="font-mono-num text-[#2e2924]">3</span> puan · Hız: <span id="guestFastModeVal" class="text-[#2e2924]">Normal</span>
+          Mod: <span id="guestModeVal" class="text-[#2e2924]">Tek</span> · Bitiş: <span id="guestWinScoreVal" class="font-mono-num text-[#2e2924]">3</span> puan · Hız: <span id="guestFastModeVal" class="text-[#2e2924]">Normal</span>
         </div>
 
         <button id="btnStartOnlineMatch" disabled class="hidden btn-sage w-full mt-3 rounded-xl py-2.5 text-sm font-extrabold opacity-45 cursor-not-allowed">
@@ -737,7 +763,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v16-';
+    const PEER_PREFIX = 'golge-duello-3d-v17-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -2861,6 +2887,7 @@
       myName: 'Oyuncu',
       myId: 'local-0',
       winScore: 3,
+      teamSize: 0, // 0: herkes tek, 4: takımlı (takım başına en fazla 4 kişi)
       fastMode: false,
       roundId: 1,
       shrinkIdx: 0,
@@ -2970,7 +2997,7 @@
     const _projV = new THREE.Vector3();
     function syncNameTags() {
       const me = getMe();
-      const showTags = (state.phase === 'REVEAL' || state.phase === 'FIRE' || ((state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW') && Boolean(me && !me.alive)));
+      const showTags = (state.phase === 'REVEAL' || state.phase === 'FIRE' || ((state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW') && Boolean(me && (!me.alive || teamOn()))));
       if (!showTags) {
         nameTagEls.forEach(el => { el.style.display = 'none'; });
         return;
@@ -2978,7 +3005,8 @@
       const aliveIds = new Set();
       for (let i = 0; i < state.players.length; i++) {
         const p = state.players[i];
-        if (!p.alive) {
+        const hiding = state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW';
+        if (!p.alive || (hiding && me && (!canSee(me, p) || (me.alive && p.id === me.id)))) {
           const old = nameTagEls.get(p.id);
           if (old) old.style.display = 'none';
           continue;
@@ -3073,7 +3101,64 @@
     function getMe() { return state.players.find(p => p.id === state.myId) || state.players[0]; }
     // Maça sonradan katılanlar 'spec' olur: izler, tepki atar, sonraki maçta oynar
     function getSeated() { return state.players.filter(p => !p.spec); }
-    function seatEveryone() { state.players.forEach(p => { p.spec = false; p.alive = true; }); }
+    // Takım modunda takımı olmayanlar yedektir ve maçı izler
+    function seatEveryone() { state.players.forEach(p => { p.spec = teamOn() && !(p.team >= 0); p.alive = !p.spec; }); }
+
+    /* --- TAKIMLAR --- */
+    const TEAMS = [
+      { name: 'Kırmızı', col: { name: 'Kırmızı takım', hex: 0xc8402f, css: '#c8402f', dark: '#8f2b1f' } },
+      { name: 'Mavi', col: { name: 'Mavi takım', hex: 0x2f6fb0, css: '#2f6fb0', dark: '#1f4c7a' } }
+    ];
+    const teamOn = () => state.teamSize > 0;
+    const isAlly = (a, b) => a.id === b.id || (teamOn() && a.team >= 0 && a.team === b.team);
+    const teamOf = t => state.players.filter(p => p.team === t);
+    const teamScore = t => Math.max(0, ...getSeated().filter(p => p.team === t).map(p => p.score));
+    const aliveIn = t => getAlivePlayers().filter(p => p.team === t).length;
+    // Saklanma süresinde kim kimi görür: herkes tekken yalnızca elenenler görür, takımda herkes kendi takımını, yedekler hepsini
+    const canSee = (v, p) => teamOn() ? v.spec || isAlly(v, p) : !v.alive;
+    // Sahada mücadele kaldı mı (iki taraf da hayatta mı)
+    const fightOn = () => teamOn() ? aliveIn(0) > 0 && aliveIn(1) > 0 : getAlivePlayers().length >= 2;
+    const enoughSeated = () => teamOn() ? [0, 1].every(t => getSeated().some(p => p.team === t)) : getSeated().length >= MIN_PLAYERS;
+    const readyToStart = () => teamOn() ? [0, 1].every(t => teamOf(t).length > 0) : state.players.length >= MIN_PLAYERS;
+    function givePoint(p) { (teamOn() ? getSeated().filter(q => q.team === p.team) : [p]).forEach(q => { q.score += 1; }); }
+    const sideName = p => teamOn() ? `${TEAMS[p.team].name} takım` : p.name;
+    // Takımı olmayanları boş yerlere dağıt
+    function placeFree() {
+      if (!teamOn()) return;
+      state.players.slice().sort((a, b) => a.slot - b.slot).forEach(p => {
+        if (p.team >= 0) return;
+        const t = teamOf(0).length <= teamOf(1).length ? 0 : 1;
+        p.team = teamOf(t).length < state.teamSize ? t : -1;
+      });
+    }
+    function setTeamSize(n) {
+      if (state.mode === 'guest' || state.phase !== 'LOBBY') return;
+      if (state.mode !== 'host') { state.teamSize = n; updateModeUI(); return; }
+      if (!teamOn()) state.players.forEach(p => { p.team = -1; });
+      state.teamSize = n;
+      if (n) { [0, 1].forEach(t => teamOf(t).slice(n).forEach(p => { p.team = -1; })); placeFree(); }
+      syncLobby();
+    }
+    function setTeam(id, t) {
+      const p = state.players.find(q => q.id === id);
+      if (!p || !teamOn() || state.phase !== 'LOBBY' || ![-1, 0, 1].includes(t) || p.team === t || (t >= 0 && teamOf(t).length >= state.teamSize)) return;
+      p.team = t; syncLobby();
+    }
+    function syncLobby() {
+      broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+      renderLobbySlots();
+    }
+    // Takım modunda halka, nişan çizgisi, mermi ve etiketler takım rengine döner
+    const BASE_COLORS = SLOT_COLORS.map(c => Object.assign({}, c));
+    function applyPalette() {
+      SLOT_COLORS.forEach((c, i) => {
+        const p = state.players.find(q => q.slot === i), n = teamOn() && p && p.team >= 0 ? TEAMS[p.team].col : BASE_COLORS[i];
+        if (c.hex === n.hex) return;
+        Object.assign(c, n);
+        const old = bullets[i]; scene.remove(old); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+        bullets[i] = createBullet(c.hex);
+      });
+    }
     function getAlivePlayers() { return state.players.filter(p => p.alive); }
 
     function showBanner(title, sub = '', ms = 1650) {
@@ -3121,6 +3206,10 @@
       document.getElementById('guestWinScoreVal').textContent = String(state.winScore);
     }
 
+    function teamCard(t) {
+      const c = TEAMS[t].col;
+      return `<div class="rounded-2xl px-2.5 py-1 flex items-center gap-2 text-white" style="background:${c.css}"><span class="text-[10.5px] font-extrabold">${TEAMS[t].name}</span><span class="font-mono-num text-lg font-extrabold leading-none">${teamScore(t)}</span></div>`;
+    }
     function renderHudCard(p) {
       const col = SLOT_COLORS[p.slot % SLOT_COLORS.length];
       const isMe = p.id === state.myId;
@@ -3128,7 +3217,7 @@
       const pips = Array.from({ length: state.winScore }, (_, i) =>
         `<span class="score-dot" style="${i < p.score ? `background:${col.css};border-color:${col.dark};transform:scale(1.14);` : ''}"></span>`
       ).join('');
-      const compact = state.players.length > 4;
+      const compact = state.players.length > 4 || teamOn();
       const elimStyle = !p.alive ? 'opacity:0.46;filter:grayscale(0.6);' : '';
       const lockIcon = p.alive && (state.phase === 'STEALTH' || state.phase === 'REVEAL') && p.locked
         ? `<span class="text-[9px] font-extrabold text-[#6f8a75]">✓</span>` : '';
@@ -3145,7 +3234,7 @@
             </div>
             ${compact || p.spec ? '' : `<div class="flex items-center gap-0.5 mt-0.5 flex-wrap">${pips}</div>`}
           </div>
-          ${p.spec ? '' : `<div class="font-mono-num ${compact ? 'text-sm' : 'text-lg sm:text-xl'} font-extrabold text-[#2e2924]">${p.score}</div>`}
+          ${p.spec || teamOn() ? '' : `<div class="font-mono-num ${compact ? 'text-sm' : 'text-lg sm:text-xl'} font-extrabold text-[#2e2924]">${p.score}</div>`}
         </div>
       `;
     }
@@ -3153,11 +3242,12 @@
     function updateHud() {
       const leftEl = document.getElementById('hudLeftGroup');
       const rightEl = document.getElementById('hudRightGroup');
-      const cards = state.players.map(renderHudCard);
+      const T = teamOn(), side = t => T ? state.players.filter(p => t ? p.team !== 0 : p.team === 0).sort((a, b) => b.team - a.team) : [];
+      const cards = T ? [teamCard(0), ...side(0).map(renderHudCard), teamCard(1), ...side(1).map(renderHudCard)] : state.players.map(renderHudCard);
       const sig = cards.join('|');
       if (state.hudSig !== sig) {
         state.hudSig = sig;
-        const half = cards.length <= 2 ? 1 : (cards.length <= 4 ? 2 : Math.ceil(cards.length / 2));
+        const half = T ? side(0).length + 1 : cards.length <= 2 ? 1 : (cards.length <= 4 ? 2 : Math.ceil(cards.length / 2));
         leftEl.innerHTML = cards.slice(0, half).join('');
         rightEl.innerHTML = cards.slice(half).join('');
       }
@@ -3208,6 +3298,7 @@
     function cleanPlayers(list) {
       return (Array.isArray(list) ? list : []).slice(0, MAX_PLAYERS).map(p => ({
         id: String(p.id), slot: num(p.slot) & 7, spec: !!p.spec, name: sanitizeName(p.name, 'Oyuncu'),
+        team: p.team === 0 || p.team === 1 ? p.team : -1,
         char: CHAR_IDS.includes(p.char) ? p.char : 'peekaboo',
         score: num(p.score), wins: clamp(Math.floor(num(p.wins)), 0, 999), x: num(p.x), z: num(p.z), angle: num(p.angle),
         locked: !!p.locked, alive: !!p.alive,
@@ -3273,50 +3364,67 @@
       } catch (e) {}
     }
 
+    function updateModeUI() {
+      document.querySelectorAll('.team-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.teamsize) === state.teamSize));
+      document.getElementById('guestModeVal').textContent = teamOn() ? 'Takımlı' : 'Tek';
+    }
+    function lobbyRow(p) {
+      const col = SLOT_COLORS[p.slot], me = p.id === state.myId, kick = state.mode === 'host' && !me;
+      return `
+        <div class="bg-white/90 border border-[#d5c7b2] rounded-xl px-2.5 py-2 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full shrink-0" style="background:${col.css}"></span>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-extrabold text-[#2e2924] truncate">${p.name}${me ? ' · SEN' : ''}</div>
+            <div class="text-[10px] font-semibold text-[#6e6052] truncate">${CHAR_LABELS[p.char] || p.char}${teamOn() ? '' : ` · ${col.name}`}${p.wins ? ` · 🌙 ${p.wins}` : ''}</div>
+          </div>
+          ${kick ? `<button data-kick="${p.id}" title="Odadan at" aria-label="${p.name} adlı oyuncuyu odadan at" class="btn-soft rounded-lg w-7 h-7 shrink-0 text-[12px] font-extrabold text-[#c45742]">✕</button>` : ''}
+        </div>`;
+    }
     function renderLobbySlots() {
+      applyPalette();
       const grid = document.getElementById('lobbySlotsGrid');
-      const cnt = state.players.length;
+      const cnt = state.players.length, order = state.players.slice().sort((a, b) => a.slot - b.slot), mine = getMe();
       document.getElementById('lobbyCountBadge').textContent = `${cnt}/${MAX_PLAYERS}`;
       let html = '';
-      for (let slot = 0; slot < MAX_PLAYERS; slot++) {
-        const p = state.players.find(pl => pl.slot === slot);
-        const col = SLOT_COLORS[slot];
-        if (p) {
-          const meTag = p.id === state.myId ? ' · SEN' : '';
+      if (teamOn()) {
+        const N = state.teamSize, joinBtn = (t, label) => mine && mine.team !== t && (t < 0 || teamOf(t).length < N) ? `<button data-team="${t}" class="btn-soft w-full rounded-xl py-1.5 text-[11px] font-extrabold">${label}</button>` : '';
+        html = [0, 1].map(t => {
+          const list = order.filter(p => p.team === t);
+          return `<div class="rounded-2xl p-1.5 space-y-1.5 min-w-0" style="border:2px solid ${TEAMS[t].col.css}">
+            <div class="flex items-center justify-between px-1 text-[11px] font-extrabold" style="color:${TEAMS[t].col.css}"><span>${TEAMS[t].name} takım</span><span class="font-mono-num">${list.length}/${N}</span></div>
+            ${list.map(lobbyRow).join('')}${joinBtn(t, 'Bu takıma geç')}${'<div class="bg-[#efe8da]/60 border border-dashed border-[#cbbba2] rounded-xl px-2.5 py-1 text-[10px] font-semibold text-[#7a6957]">Boş yer</div>'.repeat(Math.max(0, N - list.length - (mine && mine.team !== t ? 1 : 0)))}</div>`;
+        }).join('');
+        const bench = order.filter(p => !(p.team >= 0));
+        html += !bench.length ? `<div class="sm:col-span-2">${joinBtn(-1, 'Bu maçı izle (yedek)')}</div>` : `<div class="sm:col-span-2 rounded-2xl p-1.5 space-y-1.5 border border-dashed border-[#cbbba2]">
+          <div class="px-1 text-[11px] font-extrabold text-[#7a6957]">Yedek (bu maçı izler)</div>${bench.map(lobbyRow).join('')}${joinBtn(-1, 'Yedeğe geç')}</div>`;
+      } else {
+        html = order.map(lobbyRow).join('');
+        if (cnt < MAX_PLAYERS) {
           html += `
-            <div class="bg-white/90 border border-[#d5c7b2] rounded-xl px-2.5 py-2 flex items-center gap-2">
-              <span class="w-3 h-3 rounded-full shrink-0" style="background:${col.css}"></span>
-              <div class="min-w-0 flex-1">
-                <div class="text-xs font-extrabold text-[#2e2924] truncate">${p.name}${meTag}</div>
-                <div class="text-[10px] font-semibold text-[#6e6052]">${CHAR_LABELS[p.char] || p.char} · ${col.name}${p.wins ? ` · 🌙 ${p.wins}` : ''}</div>
-              </div>
-              <span class="px-1.5 py-0.5 rounded-md bg-[#6f8a75]/18 text-[#6f8a75] text-[9px] font-extrabold">Hazır</span>
-            </div>
-          `;
-        }
-      }
-      if (cnt < MAX_PLAYERS) {
-        html += `
           <div class="bg-[#efe8da]/60 border border-dashed border-[#cbbba2] rounded-xl px-2.5 py-2 flex items-center gap-2 opacity-75">
             <span class="w-3 h-3 rounded-full border border-[#a6957e] shrink-0"></span>
             <div class="text-[10px] font-semibold text-[#7a6957]">${MAX_PLAYERS - cnt} boş yer, linki at gelsinler</div>
-          </div>
-        `;
+          </div>`;
+        }
       }
       grid.innerHTML = html;
+      updateModeUI();
 
       if (state.mode === 'host') {
         const startBtn = document.getElementById('btnStartOnlineMatch');
         startBtn.classList.remove('hidden');
         document.getElementById('hostWinScoreBox').classList.remove('hidden');
+        document.getElementById('hostModeBox').classList.remove('hidden');
         document.getElementById('guestWinScoreInfo').classList.add('hidden');
-        const ok = cnt >= MIN_PLAYERS;
+        const ok = readyToStart();
         startBtn.disabled = !ok;
+        startBtn.classList.toggle('sticky', ok); startBtn.classList.toggle('bottom-0', ok);
         startBtn.classList.toggle('opacity-45', !ok);
         startBtn.classList.toggle('cursor-not-allowed', !ok);
-        startBtn.textContent = `Maçı Başlat (${cnt}/${MAX_PLAYERS})`;
+        startBtn.textContent = !teamOn() ? `Maçı Başlat (${cnt}/${MAX_PLAYERS})` : ok ? `Maçı Başlat (${teamOf(0).length}v${teamOf(1).length})` : 'Her takımda en az 1 kişi olmalı';
       } else {
         document.getElementById('hostWinScoreBox').classList.add('hidden');
+        document.getElementById('hostModeBox').classList.add('hidden');
         document.getElementById('guestWinScoreInfo').classList.remove('hidden');
       }
       updateWinScoreUI();
@@ -3379,7 +3487,8 @@
 
       const fullId = PEER_PREFIX + state.roomCode;
       state.myId = fullId;
-      state.players = [{ id: fullId, slot: 0, name: state.myName, char: state.myChar, score: 0, x: 0, z: 0, angle: 0, locked: false, alive: true, upgrade: null }];
+      state.players = [{ id: fullId, slot: 0, name: state.myName, char: state.myChar, score: 0, x: 0, z: 0, angle: 0, locked: false, alive: true, upgrade: null, team: -1 }];
+      placeFree();
       renderLobbySlots();
 
       serverState = 'bağlanıyor'; updateDiag();
@@ -3418,7 +3527,8 @@
                 score: 0, x: 0, z: 0, angle: 0, locked: false, alive: true, upgrade: null
               });
               const np = state.players[state.players.length - 1];
-              restoreWins(np);
+              restoreWins(np); np.team = -1;
+              if (state.phase === 'LOBBY') placeFree();
               if (state.phase !== 'LOBBY') {
                 np.spec = true; np.alive = false;
                 broadcast({ type: 'PLAYER_JOINED', player: cleanPlayers([np])[0] });
@@ -3428,15 +3538,17 @@
             }
             hostConns.set(gid, incoming);
             const meEntry = state.players.find(p => p.id === gid);
-            sendTo(incoming, { type: 'WELCOME', roomCode: state.roomCode, yourId: gid, yourSlot: meEntry.slot, players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, match: meEntry.spec && state.phase !== 'LOBBY' ? matchSnapshot() : null });
+            sendTo(incoming, { type: 'WELCOME', roomCode: state.roomCode, yourId: gid, yourSlot: meEntry.slot, players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize, match: meEntry.spec && state.phase !== 'LOBBY' ? matchSnapshot() : null });
             if (state.phase !== 'LOBBY') return;
-            broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+            broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
             renderLobbySlots();
+          } else if (msg.type === 'TEAM_SET') {
+            setTeam(gid, msg.team);
           } else if (msg.type === 'CHAR_UPDATE') {
             const p = state.players.find(pl => pl.id === gid);
             if (p && CHAR_IDS.includes(msg.char)) {
               p.char = msg.char;
-              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
               renderLobbySlots();
             }
           } else if (msg.type === 'NAME_UPDATE') {
@@ -3444,7 +3556,7 @@
             if (p) {
               p.name = sanitizeName(msg.name, `Oyuncu ${p.slot + 1}`);
               restoreWins(p);
-              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
               renderLobbySlots();
             }
           } else if (msg.type === 'PLAYER_INPUT') {
@@ -3479,7 +3591,7 @@
             if (left.wins) leftWins.set(left.name, left.wins);
             addLog(`Oyuncu ayrıldı: ${left.name}`);
             if (state.phase === 'LOBBY') {
-              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
               renderLobbySlots();
             } else {
               broadcast({ type: 'PLAYER_LEFT', leftId: gid, leftName: left.name, wasSpec: !!left.spec });
@@ -3568,6 +3680,7 @@
         guestConn.on('open', () => { addLog('Guest veri kanalı açıldı.'); startHello(); });
         guestConn.on('data', (msg) => {
           if (!msg || typeof msg !== 'object') return;
+          if (msg.teamSize !== undefined) state.teamSize = msg.teamSize === 4 ? 4 : 0;
           if (msg.type === 'ROOM_FULL') {
             clearTimers();
             showRoomError(msg.reason || 'Oda dolu (en fazla 8 kişi).', 'room-full');
@@ -3586,6 +3699,9 @@
             document.getElementById('roomSubtitle').textContent = 'Oda sahibi başlatınca oyun başlar.';
             renderLobbySlots();
             if (msg.match) watchMatch(msg.match);
+          } else if (msg.type === 'KICKED') {
+            returnToLobby();
+            showNotice('Odadan Atıldın', 'Oda sahibi seni odadan çıkardı.');
           } else if (msg.type === 'LOBBY_UPDATE') {
             if (state.phase !== 'LOBBY') return;
             state.players = cleanPlayers(msg.players);
@@ -3717,15 +3833,17 @@
     // Host maçı bitirip herkesi aynı odaya döndürür; link çalışmaya devam eder
     function hostBackToLobby() {
       if (state.mode !== 'host' || state.phase === 'LOBBY') return;
-      enterRoomLobby();
-      broadcast({ type: 'TO_LOBBY', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+      placeFree(); enterRoomLobby();
+      broadcast({ type: 'TO_LOBBY', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
     }
 
     function handleMidGameLeave(name, wasSpec = false) {
       if (state.phase === 'LOBBY') { renderLobbySlots(); return; }
       if (wasSpec) { updateHud(); return; }
-      if (getSeated().length < MIN_PLAYERS) {
+      if (!enoughSeated()) {
+        if (state.mode === 'host') placeFree();
         enterRoomLobby();
+        if (state.mode === 'host') syncLobby();
         showNotice('Yetersiz Oyuncu', `${name} ayrıldı. Lobiye dönüldü.`);
         return;
       }
@@ -3737,7 +3855,7 @@
       if (state.phase === 'GAME_OVER') return;
       showBanner(`${name} ayrıldı`, `${getSeated().length} oyuncu ile devam!`, 1400);
       // Sahada tek kişi kaldıysa eli puansız yeniden başlat
-      if (state.mode === 'host' && getAlivePlayers().length < 2 && ['ORB_PREVIEW', 'STEALTH', 'STEALTH_WAIT', 'REVEAL', 'DUEL'].includes(state.phase)) {
+      if (state.mode === 'host' && !fightOn() && ['ORB_PREVIEW', 'STEALTH', 'STEALTH_WAIT', 'REVEAL', 'DUEL'].includes(state.phase)) {
         state.fireData = { outcome: 'void', resetAll: true, nextShrink: 0 };
         afterOutcome();
       }
@@ -3808,6 +3926,7 @@
     }
 
     function showMatchView() {
+      applyPalette(); closeKick();
       if (previewFig) previewFig.root.visible = false;
       spawnAllFigs();
       updateSpecBar();
@@ -3928,10 +4047,9 @@
         updateHud();
         hostConns.forEach((c, id) => {
           const viewer = state.players.find(p => p.id === id);
-          const spectating = !!viewer && !viewer.alive; // Konumlar yalnızca elenenlere gider
           sendTo(c, {
             type: 'STATE_SYNC', lockedCount: state.lockedCount, totalCount: al.length,
-            players: state.players.map(p => spectating
+            players: state.players.map(p => viewer && canSee(viewer, p) // Konumlar yalnızca görmesi gerekene gider
               ? { id: p.id, alive: p.alive, upgrade: p.upgrade, locked: p.locked, x: p.x, z: p.z, angle: p.angle, jc: p.jc || 0, wc: p.wc || 0 }
               : { id: p.id, alive: p.alive, upgrade: p.upgrade, locked: p.locked })
           });
@@ -4000,7 +4118,7 @@
       alivePlayers.forEach(v => {
         if (killed.has(v.id)) return;
         if (shieldBroken.has(v.id)) { give(v.id, 'yelek'); return; }
-        const grazed = shots.some(sh => sh.shooterId !== v.id && sh.path.some(g => {
+        const grazed = shots.some(sh => !isAlly(v, state.players.find(q => q.id === sh.shooterId) || v) && sh.path.some(g => {
           const dx = Math.sin(g.angle), dz = Math.cos(g.angle), len = Math.hypot(g.ex - g.sx, g.ez - g.sz);
           const along = (v.x - g.sx) * dx + (v.z - g.sz) * dz;
           return along > 0 && along < len && Math.abs((v.x - g.sx) * dz - (v.z - g.sz) * dx) < HIT_RADIUS + 0.45;
@@ -4043,7 +4161,7 @@
         let hitTargetId = null;
 
         alivePlayers.forEach(target => {
-          if (target.id === shooter.id) return;
+          if (isAlly(shooter, target)) return; // takım arkadaşı vurulmaz, mermi içinden geçer
           const tHit = rayCircleThick(shooter.x, shooter.z, shooter.angle, target.x, target.z, HIT_RADIUS, extraPad);
           if (tHit !== null && tHit < bestT) { bestT = tHit; hitTargetId = target.id; }
         });
@@ -4061,7 +4179,7 @@
           const w2 = rayArena(sx2, sz2, rAngle, half, arenaTgt);
           let bestT2 = w2.t;
           alivePlayers.forEach(target => {
-            if (target.id === shooter.id) return;
+            if (isAlly(shooter, target)) return; // takım arkadaşı vurulmaz, mermi içinden geçer
             const tHit = rayCircleThick(sx2, sz2, rAngle, target.x, target.z, HIT_RADIUS, extraPad);
             if (tHit !== null && tHit < bestT2) { bestT2 = tHit; hitTargetId = target.id; }
           });
@@ -4074,7 +4192,7 @@
         const blastVictims = [];
         if (hasBlast) {
           alivePlayers.forEach(target => {
-            if (target.id === shooter.id || target.id === hitTargetId) return;
+            if (isAlly(shooter, target) || target.id === hitTargetId) return;
             if (Math.hypot(target.x - endX, target.z - endZ) <= BLAST_RADIUS) {
               blastVictims.push(target.id);
             }
@@ -4162,10 +4280,10 @@
           if (tp) { tp.alive = false; eliminatedNames.push(tp.name); }
         });
         const survivors = alivePlayers.filter(p => !killed.has(p.id));
-        if (survivors.length === 1) {
+        if (survivors.length === 1 || (teamOn() && survivors.length && survivors.every(p => p.team === survivors[0].team))) {
           outcome = 'point';
           const winner = survivors[0];
-          winner.score += 1;
+          givePoint(winner);
           winnerId = winner.id;
           nextShrink = 0; resetAll = true;
         } else if (survivors.length === 0 && killOrder.length > 0) {
@@ -4174,7 +4292,7 @@
           if (firstShooter) {
             outcome = 'dead_victory';
             deadVictory = true;
-            firstShooter.score += 1;
+            givePoint(firstShooter);
             winnerId = firstShooter.id;
             nextShrink = 0; resetAll = true;
           } else {
@@ -4189,10 +4307,10 @@
       let summaryText = '';
       if (outcome === 'dead_victory') {
         const w = state.players.find(p => p.id === winnerId);
-        summaryText = `${w ? w.name : 'Oyuncu'} önce vurdu · +1 Puan!`;
+        summaryText = `${w ? w.name : 'Oyuncu'} önce vurdu · ${teamOn() && w ? sideName(w) + ' ' : ''}+1 Puan!`;
       } else if (outcome === 'point') {
         const w = state.players.find(p => p.id === winnerId);
-        summaryText = `${w ? w.name : 'Kazanan'} +1 puan aldı!`;
+        summaryText = `${w ? sideName(w) : 'Kazanan'} +1 puan aldı!`;
       } else if (outcome === 'elim') {
         summaryText = `${eliminatedNames.join(', ')} elendi · Aynı boyutta devam`;
       } else if (outcome === 'cancel') {
@@ -4524,7 +4642,7 @@
         const fd = {
           outcome: 'dead_victory', duel: true, resetAll: true, nextShrink: 0, winnerId: w.id, killedIds: dead,
           summaryText: d.foul ? `Rakibi iki kez erken bastı · ${w.name} +1 puan!` : `${w.name} önce ateş etti · +1 puan!`,
-          playersState: state.players.map(p => ({ id: p.id, score: p.score + (p.id === w.id ? 1 : 0), alive: p.alive && !dead.includes(p.id), upgrade: p.upgrade }))
+          playersState: state.players.map(p => ({ id: p.id, score: p.score + (!p.spec && isAlly(w, p) ? 1 : 0), alive: p.alive && !dead.includes(p.id), upgrade: p.upgrade }))
         };
         broadcast({ type: 'DUEL_END', fireData: fd }); endDuel(fd);
       }
@@ -4571,7 +4689,7 @@
       const sorted = getSeated().sort((a, b) => b.score - a.score);
       const topScore = sorted[0].score;
       const leaders = sorted.filter(p => p.score === topScore);
-      const isMatchWon = topScore >= state.winScore && leaders.length === 1;
+      const isMatchWon = topScore >= state.winScore && (teamOn() ? leaders.every(p => p.team === leaders[0].team) : leaders.length === 1);
 
       if (isMatchWon) {
         state.phase = 'GAME_OVER';
@@ -4579,14 +4697,23 @@
         clearNameTags();
         ui.upgradeBar.classList.add('hidden');
         const winner = leaders[0];
-        winner.wins = (winner.wins || 0) + 1;
-        const wf = activeFigs.get(winner.id);
-        if (wf) { wf.hitAnim = 0; resetPose(wf); }
-        const iWon = winner.id === state.myId;
+        leaders.forEach(p => {
+          p.wins = (p.wins || 0) + 1;
+          const wf = activeFigs.get(p.id);
+          if (wf) { wf.hitAnim = 0; resetPose(wf); }
+        });
+        state.champs = leaders.map(p => p.id);
+        if (teamOn()) { state.targetArenaSize = Math.max(state.targetArenaSize, 8.8); rebuildObstacles([]); } // kazanan takım ortada toplanır
+        const iWon = leaders.some(p => p.id === state.myId);
         if (iWon) sfx.win(); else sfx.lose();
-        document.getElementById('winnerTitle').textContent = iWon ? 'KAZANDIN!' : `${winner.name} KAZANDI!`;
+        document.getElementById('winnerTitle').textContent = iWon ? (teamOn() ? 'KAZANDINIZ!' : 'KAZANDIN!') : `${teamOn() ? TEAMS[winner.team].name.toLocaleUpperCase('tr') + ' TAKIM' : winner.name} KAZANDI!`;
         document.getElementById('winnerSub').textContent = `${topScore} puanla şampiyon`;
-        document.getElementById('podiumList').innerHTML = sorted.map((p, idx) => {
+        document.getElementById('podiumList').innerHTML = teamOn() ? [0, 1].sort((a, b) => teamScore(b) - teamScore(a)).map(t => `
+            <div class="bg-white/85 rounded-xl px-3 py-2 flex items-center gap-2.5" style="border:2px solid ${TEAMS[t].col.css}">
+              <div class="flex-1 min-w-0"><div class="text-xs font-extrabold" style="color:${TEAMS[t].col.css}">${TEAMS[t].name} takım</div>
+              <div class="text-[11px] font-semibold text-[#2e2924]">${getSeated().filter(p => p.team === t).map(p => p.name + (p.id === state.myId ? ' (SEN)' : '')).join(', ')}</div></div>
+              <span class="font-mono-num text-lg font-extrabold text-[#2e2924]">${teamScore(t)}</span>
+            </div>`).join('') : sorted.map((p, idx) => {
           const col = SLOT_COLORS[p.slot % SLOT_COLORS.length];
           return `
             <div class="bg-white/85 border border-[#d8cbb4] rounded-xl px-3 py-2 flex items-center gap-2.5">
@@ -4612,7 +4739,7 @@
       if (state.mode === 'guest') return;
 
       const fd = state.fireData;
-      if (getAlivePlayers().length < 2 && !fd.resetAll) { fd.resetAll = true; fd.outcome = 'void'; fd.nextShrink = 0; }
+      if (!fightOn() && !fd.resetAll) { fd.resetAll = true; fd.outcome = 'void'; fd.nextShrink = 0; }
       const nextRound = state.roundId + 1;
       const isShrink = (fd.outcome === 'miss');
       const nextShrinkIdx = fd.nextShrink;
@@ -4629,7 +4756,7 @@
       const orbs = pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape));
       const themeIdx = isFreshRound ? Math.floor(Math.random() * THEMES.length) : activeThemeIdx;
       const bannerText = fd.outcome === 'elim' ? `${ARENA_STAGES[nextShrinkIdx]}m DEVAM` : (isFreshRound ? 'YENİ RAUND' : '');
-      const bannerSub = fd.outcome === 'elim' ? `${getAlivePlayers().length} kişi hayatta · Puan için sona kal!` : '';
+      const bannerSub = fd.outcome !== 'elim' ? '' : teamOn() ? `Hayatta: ${TEAMS[0].name} ${aliveIn(0)} - ${aliveIn(1)} ${TEAMS[1].name}` : `${getAlivePlayers().length} kişi hayatta · Puan için sona kal!`;
       if (state.mode === 'host') {
         broadcast({ type: 'ROUND_START', roundId: nextRound, shrinkIdx: nextShrinkIdx, isShrink, bannerText, bannerSub, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape });
       }
@@ -5105,13 +5232,13 @@
         }
 
         // İzleyici modu yumuşak lerp
-        if (me && !me.alive) {
+        if (me && (!me.alive || teamOn())) {
           const blend = 1 - Math.exp(-dt * 14);
           state.players.forEach(p => {
             const fig = activeFigs.get(p.id);
             const line = aimLines[p.slot % SLOT_COLORS.length];
-            if (!fig) return;
-            if (!p.alive) { fig.root.visible = false; line.grp.visible = false; return; }
+            if (!fig || (p.id === me.id && me.alive)) return;
+            if (!p.alive || !canSee(me, p)) { fig.root.visible = false; line.grp.visible = false; return; }
             const remote = state.mode === 'guest' && p.tx !== undefined;
             const gx = remote ? p.tx : p.x, gz = remote ? p.tz : p.z, ga = remote ? p.tAngle : p.angle;
             if (p.rx === undefined) { p.rx = gx; p.rz = gz; p.ra = ga; }
@@ -5260,11 +5387,16 @@
         camPosT.copy(fittedCamPos); camLookT.copy(fittedCamTarget);
       } else if (state.phase === 'GAME_OVER') {
         const sorted = getSeated().sort((a, b) => b.score - a.score);
-        const wp = sorted[0];
+        const champs = state.champs || [], n = teamOn() ? sorted.filter(p => champs.includes(p.id)).length : 1;
+        if (teamOn()) sorted.filter(p => champs.includes(p.id)).forEach((p, i) => { // yan yana yürüyüp dizilirler
+          const f = activeFigs.get(p.id); if (f) f.root.visible = true;
+          const k = 1 - Math.exp(-dt * 3); p.x = lerp(p.x, (i - (n - 1) / 2) * 1.75, k); p.z = lerp(p.z, 0, k); p.angle += Math.atan2(Math.sin(-p.angle), Math.cos(-p.angle)) * k;
+        });
+        const wp = teamOn() ? { id: '', x: 0, z: 0, angle: 0 } : sorted[0];
         // Önceki turlarda elenenler gizli kalır: eski yerleri küçülen alanın dışında olabilir
-        state.players.forEach(p => { const f = activeFigs.get(p.id); if (!f || p.spec) return; if (p.id === wp.id) f.root.visible = true; if (f.root.visible) animFig(f, p, false, dt, t, p.id === wp.id); });
+        state.players.forEach(p => { const f = activeFigs.get(p.id); if (!f || p.spec) return; if (p.id === wp.id) f.root.visible = true; if (f.root.visible) animFig(f, p, false, dt, t, p.id === wp.id || (teamOn() && champs.includes(p.id))); });
         const ga = Math.sin(t * 0.35) * 0.7, wide = window.innerWidth >= 640;
-        const gd = wide ? 6.5 * Math.max(1, 1.35 / camera.aspect) : 8;
+        const gd = (wide ? 6.5 * Math.max(1, 1.35 / camera.aspect) : 8) + (n - 1) * (wide ? 1.7 : 3);
         camPosT.set(wp.x + Math.sin(ga + wp.angle) * gd, 3.4, wp.z + Math.cos(ga + wp.angle) * gd);
         // Kart sağda (dar ekranda altta): kazanan boş kalan tarafta dans etsin
         const off = wide ? (480 / window.innerWidth) * 0.344 * gd * camera.aspect : 0;
@@ -5339,7 +5471,7 @@
         state.fastMode = !state.fastMode;
         updateFastModeUI();
         if (state.mode === 'host') {
-          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
         }
       });
     });
@@ -5363,7 +5495,7 @@
         const me = getMe();
         if (me) me.char = state.myChar;
         refreshPreview();
-        if (state.mode === 'host') { broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode }); renderLobbySlots(); }
+        if (state.mode === 'host') { broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize }); renderLobbySlots(); }
         else if (state.mode === 'guest') { sendTo(guestConn, { type: 'CHAR_UPDATE', char: state.myChar }); }
       });
     });
@@ -5375,35 +5507,67 @@
         state.winScore = Number(btn.dataset.winscore);
         updateWinScoreUI();
         if (state.mode === 'host') {
-          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
         }
       });
     });
 
     function commitLobbyNickname() {
-      const val = sanitizeName(document.getElementById('lobbyNickInput').value, state.mode === 'host' ? 'Host' : 'Oyuncu');
+      const box = document.getElementById('lobbyNickInput'), val = sanitizeName(box.value, state.myName);
+      box.value = val;
+      if (val === state.myName) return;
       state.myName = val;
       document.getElementById('nicknameInput').value = val;
-      document.getElementById('lobbyNickInput').value = val;
       const me = getMe();
       if (me) me.name = val;
       if (state.mode === 'host') {
-        broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+        broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
         renderLobbySlots();
       } else if (state.mode === 'guest') {
         sendTo(guestConn, { type: 'NAME_UPDATE', name: val });
+        renderLobbySlots();
       }
-      sfx.click();
     }
-    document.getElementById('btnUpdateNick').addEventListener('click', commitLobbyNickname);
-    document.getElementById('lobbyNickInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') commitLobbyNickname(); });
+    // Kaydet düğmesi yok: başka yere tıklayınca ya da Enter'a basınca ad kendiliğinden geçer
+    document.getElementById('lobbyNickInput').addEventListener('blur', commitLobbyNickname);
+    document.getElementById('roomOverlay').addEventListener('pointerdown', (e) => { const n = document.getElementById('lobbyNickInput'); if (e.target !== n && document.activeElement === n) n.blur(); });
+    document.getElementById('lobbyNickInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+
+    document.querySelectorAll('.team-btn').forEach(btn => btn.addEventListener('click', () => { sfx.unlock(); sfx.click(); setTeamSize(Number(btn.dataset.teamsize)); }));
+    let kickId = null;
+    function closeKick() { kickId = null; const m = document.getElementById('kickMenu'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    document.getElementById('lobbySlotsGrid').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-team]'), k = e.target.closest('[data-kick]');
+      if (t) {
+        sfx.click();
+        if (state.mode === 'host') setTeam(state.myId, Number(t.dataset.team)); else sendTo(guestConn, { type: 'TEAM_SET', team: Number(t.dataset.team) });
+      } else if (k && state.mode === 'host') {
+        const p = state.players.find(q => q.id === k.dataset.kick); if (!p) return;
+        sfx.click(); kickId = p.id;
+        document.getElementById('kickText').textContent = `${p.name} odadan atılacak.`;
+        const m = document.getElementById('kickMenu'); m.classList.remove('hidden'); m.classList.add('flex');
+        document.getElementById('btnKickNo').focus();
+      }
+    });
+    document.getElementById('btnKickNo').addEventListener('click', () => { sfx.click(); closeKick(); });
+    document.getElementById('btnKickYes').addEventListener('click', () => { sfx.click(); const id = kickId; closeKick(); kickPlayer(id); });
+    document.getElementById('kickMenu').addEventListener('mousedown', (e) => { if (e.target.id === 'kickMenu') closeKick(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeKick(); });
+    function kickPlayer(id) {
+      if (state.mode !== 'host' || state.phase !== 'LOBBY' || !id || id === state.myId || !state.players.some(p => p.id === id)) return;
+      const c = hostConns.get(id); hostConns.delete(id);
+      state.players = state.players.filter(p => p.id !== id);
+      sendTo(c, { type: 'KICKED' });
+      setTimeout(() => { try { c.close(); } catch (e) {} }, 600);
+      syncLobby();
+    }
 
     document.getElementById('btnCreateRoom').addEventListener('click', () => hostRoom(0));
     document.getElementById('btnStartOnlineMatch').addEventListener('click', () => {
-      if (state.players.length < MIN_PLAYERS) return;
+      if (!readyToStart()) return;
       sfx.click();
       seatEveryone();
-      broadcast({ type: 'START_MATCH', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+      broadcast({ type: 'START_MATCH', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
       startMatchLocal(true);
     });
     document.getElementById('btnJoinRoom').addEventListener('click', () => joinRoom(document.getElementById('joinCodeInput').value));
@@ -5445,8 +5609,10 @@
       sfx.click();
       if (state.mode === 'guest') document.getElementById('rematchMsg').textContent = 'Oda sahibi yeni maçı başlatınca başlar.';
       else {
+        placeFree();
+        if (!readyToStart()) { hostBackToLobby(); showNotice('Takımlar Eksik', 'Her takımda en az 1 kişi olmalı. Lobiye dönüldü.'); return; }
         seatEveryone();
-        if (state.mode === 'host') broadcast({ type: 'MATCH_RESET', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode });
+        if (state.mode === 'host') broadcast({ type: 'MATCH_RESET', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
         startMatchLocal(true);
       }
     });
