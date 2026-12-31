@@ -3818,7 +3818,7 @@
       sfx.ctx.decodeAudioData(raw).then(b => {
         const d = b.getChannelData(0), w = Math.floor(b.sampleRate * 0.05), r = []; let pk = 0;
         for (let i = 0; i + w <= d.length; i += w) { let q = 0; for (let j = i; j < i + w; j++) { q += d[j] * d[j]; pk = Math.max(pk, Math.abs(d[j])); } r.push(Math.sqrt(q / w)); }
-        const top = Math.max(...r, 1e-4); scareBuf = { b, at: Math.max(0, r.findIndex(v => v > top * 0.5) * 0.05 - 0.03), gain: Math.min(0.2 / top, 0.6 / (pk || 1)) };
+        const top = Math.max(...r, 1e-4); scareBuf = { b, at: Math.max(0, r.findIndex(v => v > top * 0.5) * 0.05 - 0.03), gain: Math.min(0.105 / top, 0.32 / (pk || 1)) };
       }).catch(() => {});
     }
     function scareSound() {
