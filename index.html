@@ -719,7 +719,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v11-';
+    const PEER_PREFIX = 'golge-duello-3d-v12-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -738,7 +738,7 @@
     const UPGRADES = [
       { id: 'vest',   name: 'Çelik Yelek', icon: '🛡️', color: 0x5b9bd5, desc: 'Seni ilk vuruştan korur' },
       { id: 'bounce', name: 'Sekme',       icon: '↪️', color: 0xf0a500, desc: 'Mermin duvardan bir kez seker' },
-      { id: 'big',    name: 'Büyük Mermi', icon: '⚫', color: 0xc45742, desc: 'Mermin büyür, vurmak kolaylaşır' },
+      { id: 'big',    name: 'Füze',        icon: '🚀', color: 0xc45742, desc: 'Füze atarsın, çok daha geniş alanı vurur' },
       { id: 'speed',  name: 'Mermi Hızı',  icon: '⚡', color: 0x38bdf8, desc: 'Mermin hedefe daha çabuk varır' },
       { id: 'blast',  name: 'Patlama',     icon: '💥', color: 0xff6b35, desc: 'Mermin patlar, yakındakileri de vurur' }
     ];
@@ -795,27 +795,48 @@
     ];
 
     // Arena boyutuna göre random engel havuzları (merkez (0,0) ve köşe spawn'ları açık bırakır)
+    // Saha şekilleri. c: köşeden kesilen pay, notch: köşe içe girintili mi (artı), kz: derinlik oranı
+    const ARENA_SHAPES = {
+      kare:  { c: 0, notch: false, kz: 1 },
+      kesik: { c: 0.32, notch: false, kz: 1 },
+      genis: { c: 0, notch: false, kz: 0.74 },
+      arti:  { c: 0.3, notch: true, kz: 1 }
+    };
+    const SQUARE_FROM = 4; // Bu boyuttan sonra saha hep kare: son düello herkese eşit
+
+    // Engeller: duvar (mermiyi keser) ve pit = boşluk (yürünmez, mermi üstünden geçer). Merkez hep boş: herkes orada başlar.
+    const hole = (x, z, r) => ({ x, z, w: r * 2, d: r * 2, pit: true, round: true });
+    const gap = (x, z, w, d) => ({ x, z, w, d, pit: true });
     const OBSTACLE_PRESETS = {
-      15.5: [
-        [],
-        [ { x: -3.2, z: 0, w: 0.9, d: 2.8 }, { x: 3.2, z: 0, w: 0.9, d: 2.8 } ],
-        [ { x: 0, z: -3.5, w: 3.0, d: 0.9 }, { x: 0, z: 3.5, w: 3.0, d: 0.9 } ],
-        [ { x: -2.8, z: -2.8, w: 1.2, d: 1.2 }, { x: 2.8, z: 2.8, w: 1.2, d: 1.2 } ]
-      ],
-      13.0: [
-        [],
-        [ { x: -2.7, z: 0, w: 0.85, d: 2.3 }, { x: 2.7, z: 0, w: 0.85, d: 2.3 } ],
-        [ { x: 0, z: -2.9, w: 2.4, d: 0.85 }, { x: 0, z: 2.9, w: 2.4, d: 0.85 } ]
-      ],
-      10.8: [
-        [],
-        [ { x: -2.3, z: -2.1, w: 1.0, d: 1.0 }, { x: 2.3, z: 2.1, w: 1.0, d: 1.0 } ]
-      ],
-      8.8: [ [] ],
-      7.2: [ [] ],
-      5.8: [ [] ],
-      4.6: [ [] ],
-      3.6: [ [] ]
+      15.5: {
+        walls: [
+          [ { x: -3.2, z: 0, w: 0.9, d: 2.8 }, { x: 3.2, z: 0, w: 0.9, d: 2.8 } ],
+          [ { x: 0, z: -3.5, w: 3.0, d: 0.9 }, { x: 0, z: 3.5, w: 3.0, d: 0.9 } ],
+          [ { x: -2.8, z: -2.8, w: 1.2, d: 1.2 }, { x: 2.8, z: 2.8, w: 1.2, d: 1.2 } ]
+        ],
+        pits: [
+          [ hole(-3.8, 0, 1.2), hole(3.8, 0, 1.2) ],
+          [ gap(0, -3.5, 3.4, 1.3), gap(0, 3.5, 3.4, 1.3) ],
+          [ hole(-3.5, -3.2, 0.9), hole(3.5, -3.2, 0.9), hole(-3.5, 3.2, 0.9), hole(3.5, 3.2, 0.9) ],
+          [ gap(-3.5, 0, 1.5, 3.0), { x: 3.3, z: 0, w: 0.9, d: 2.8 } ],
+          [ gap(-3.1, 2.9, 1.9, 1.9), gap(3.1, -2.9, 1.9, 1.9) ]
+        ]
+      },
+      13.0: {
+        walls: [
+          [ { x: -2.7, z: 0, w: 0.85, d: 2.3 }, { x: 2.7, z: 0, w: 0.85, d: 2.3 } ],
+          [ { x: 0, z: -2.9, w: 2.4, d: 0.85 }, { x: 0, z: 2.9, w: 2.4, d: 0.85 } ]
+        ],
+        pits: [
+          [ hole(-3.1, 0, 1.0), hole(3.1, 0, 1.0) ],
+          [ gap(0, -2.9, 2.6, 1.1), gap(0, 2.9, 2.6, 1.1) ],
+          [ gap(-2.7, 2.5, 1.5, 1.5), gap(2.7, -2.5, 1.5, 1.5) ]
+        ]
+      },
+      10.8: {
+        walls: [ [ { x: -2.3, z: -2.1, w: 1.0, d: 1.0 }, { x: 2.3, z: 2.1, w: 1.0, d: 1.0 } ] ],
+        pits: [ [ hole(-2.5, 0, 0.75), hole(2.5, 0, 0.75) ] ]
+      }
     };
 
     const SLOT_COLORS = [
@@ -966,6 +987,8 @@
       tick(urgent) { this._tone(urgent ? 880 : 520, urgent ? 440 : 300, 0.07, 'triangle', urgent ? 0.11 : 0.05); }
       reveal() { this._tone(240, 560, 0.14, 'triangle', 0.16); this._tone(160, 90, 0.22, 'sine', 0.16); }
       fire() { this._tone(230, 48, 0.19, 'sawtooth', 0.18); this._tone(450, 120, 0.09, 'triangle', 0.14); }
+      rocket() { this._tone(120, 420, 0.42, 'sawtooth', 0.09); this._tone(900, 260, 0.38, 'triangle', 0.05); }
+      boom() { this._tone(130, 36, 0.32, 'triangle', 0.2); }
       slowWhoosh() { this._tone(190, 44, 0.85, 'sine', 0.2); }
       hit() { this._tone(140, 32, 0.35, 'triangle', 0.28); this._tone(660, 330, 0.2, 'sine', 0.14); }
       chime() { this._tone(1046.5, 1318.5, 0.18, 'sine', 0.18); this._tone(1568, 2093, 0.26, 'triangle', 0.12, 0.06); }
@@ -1166,24 +1189,26 @@
     scene.add(infiniteFloor);
 
     const apronSlab = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 0.34, 1),
+      new THREE.BufferGeometry(),
       matOpaque(0xe5dcca, { rawMap: true, roughness: 0.9 })
     );
-    apronSlab.position.y = -0.18;
+    apronSlab.rotation.x = -Math.PI / 2;
+    apronSlab.position.y = -0.35;
     apronSlab.receiveShadow = true;
     scene.add(apronSlab);
 
     const activeFloor = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 0.22, 1),
+      new THREE.BufferGeometry(),
       matOpaque(0xffffff, { map: tileTex, rawMap: true, roughness: 0.86 })
     );
-    activeFloor.position.y = -0.02;
+    activeFloor.rotation.x = -Math.PI / 2;
+    activeFloor.position.y = 0.09;
     activeFloor.receiveShadow = true;
     scene.add(activeFloor);
 
     const wallMat = matOpaque(0xffffff, { map: wallTex, rawMap: true, roughness: 0.84 });
     const copeMat = matOpaque(0xc45742, { rawMap: true, roughness: 0.82 });
-    const wallBodies = [], wallCopes = [], cornerAnchors = [];
+    const cornerAnchors = [];
 
     /* --- Köşe objeleri: her hava için ayrı, dokulu ve ışıklı --- */
     const makeGlow = (inner, outer) => {
@@ -1317,14 +1342,6 @@
     }
 
     for (let i = 0; i < 4; i++) {
-      const wb = new THREE.Mesh(new THREE.BoxGeometry(1, WALL_HEIGHT, WALL_THICKNESS), wallMat);
-      wb.position.y = WALL_HEIGHT / 2; wb.castShadow = true; wb.receiveShadow = true;
-      scene.add(wb); wallBodies.push(wb);
-
-      const wc = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, WALL_THICKNESS + 0.16), copeMat);
-      wc.position.y = WALL_HEIGHT + 0.07; wc.castShadow = true; wc.receiveShadow = true;
-      scene.add(wc); wallCopes.push(wc);
-
       const cp = buildCornerPropSet();
       scene.add(cp.grp);
       cornerAnchors.push(cp);
@@ -1428,7 +1445,7 @@
         const half = state.arenaSize - 0.5;
         ripData.forEach((d, i) => {
           d.l += dt * 1.9; if (d.l > 1) { d.l = Math.random() * 0.2; d.x = spread(half); d.z = spread(half); }
-          wDummy.position.set(d.x, 0.115, d.z); wDummy.rotation.set(-Math.PI / 2, 0, 0); wDummy.scale.setScalar(d.l > 0.94 ? 0.0001 : 0.04 + d.l * 0.24); wDummy.updateMatrix(); ripMesh.setMatrixAt(i, wDummy.matrix);
+          wDummy.position.set(d.x, 0.115, d.z); wDummy.rotation.set(-Math.PI / 2, 0, 0); wDummy.scale.setScalar(d.l > 0.94 || overPit(d.x, d.z) || !isInside(d.x, d.z, state.arenaSize, arenaCur, 0.2) ? 0.0001 : 0.04 + d.l * 0.24); wDummy.updateMatrix(); ripMesh.setMatrixAt(i, wDummy.matrix);
         });
         ripMesh.instanceMatrix.needsUpdate = true;
       }
@@ -1620,27 +1637,126 @@
       scenery.cars.body.instanceMatrix.needsUpdate = scenery.cars.head.instanceMatrix.needsUpdate = true;
     }
 
-    // Engeller
+    /* --- Saha: duvar, zemin, sekme ve yürüme sınırı aynı çokgenden türetilir --- */
     let activeObstacles = [];
+    const arenaCur = { c: 0, notch: false, kz: 1 }; // Ekrandaki şekil (küçülürken hedefe doğru akar)
+    let arenaTgt = ARENA_SHAPES.kare;
+    // Köşeler: (x+,z+) → (x-,z+) → (x-,z-) → (x+,z-)
+    function arenaPoly(size, sh) {
+      const h = size / 2, c = sh.c < 0.004 ? 0 : sh.c, m = sh.notch ? 1 - c : 1 - c / 2;
+      const q = c ? [[1, 1 - c], [m, m], [1 - c, 1]] : [[1, 1]];
+      if (c && !sh.notch) q.splice(1, 1);
+      const r = q.slice().reverse(), S = (a, x, z) => a.map(p => [p[0] * h * x, p[1] * h * sh.kz * z]);
+      return [...S(q, 1, 1), ...S(r, -1, 1), ...S(q, -1, -1), ...S(r, 1, -1)];
+    }
+    const edgeN = (a, b) => { const x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [z / l, -x / l]; }; // dışa bakan yön
+    function offsetPoly(p, d) {
+      return p.map((v, i) => { const a = edgeN(p[(i + p.length - 1) % p.length], v), b = edgeN(v, p[(i + 1) % p.length]), k = d / (1 + a[0] * b[0] + a[1] * b[1]); return [v[0] + (a[0] + b[0]) * k, v[1] + (a[1] + b[1]) * k]; });
+    }
+    function quadGeo(quads) { // { p: 4 köşe, n: bakacağı yön, uv, col }
+      const P = [], N = [], U = [], C = [];
+      quads.forEach(({ p, n, uv, col }) => {
+        const [a, b, c] = p, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const front = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] > 0;
+        (front ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).forEach(i => { P.push(...p[i]); N.push(...n); U.push(...(uv ? uv[i] : [0, 0])); if (col) C.push(col[i], col[i], col[i]); });
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+      if (C.length) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      return g;
+    }
+    // İki çokgen arasında yükselen halka: duvar, duvar başlığı, boşluk kenarlığı
+    function ringGeo(inner, outer, y0, y1) {
+      const L = ARENA_STAGES[0] + WALL_THICKNESS, qs = [];
+      inner.forEach((a, i) => {
+        const j = (i + 1) % inner.length, b = inner[j], A = outer[i], B = outer[j], n = edgeN(a, b), w = Math.hypot(b[0] - a[0], b[1] - a[1]) / L, W = Math.hypot(B[0] - A[0], B[1] - A[1]) / L;
+        qs.push({ p: [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], n: [-n[0], 0, -n[1]], uv: [[0, 0], [w, 0], [w, 1], [0, 1]] });
+        qs.push({ p: [[A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], y1, B[1]], [A[0], y1, A[1]]], n: [n[0], 0, n[1]], uv: [[0, 0], [W, 0], [W, 1], [0, 1]] });
+        qs.push({ p: [[a[0], y1, a[1]], [b[0], y1, b[1]], [B[0], y1, B[1]], [A[0], y1, A[1]]], n: [0, 1, 0], uv: [[0, 0], [w, 0], [w, 0.4], [0, 0.4]] });
+      });
+      return quadGeo(qs);
+    }
+    const pitPoly = o => o.round
+      ? Array.from({ length: 30 }, (_, i) => { const a = i / 30 * Math.PI * 2; return [o.x + Math.cos(a) * o.w / 2, o.z + Math.sin(a) * o.w / 2]; })
+      : [[o.x + o.w / 2, o.z + o.d / 2], [o.x - o.w / 2, o.z + o.d / 2], [o.x - o.w / 2, o.z - o.d / 2], [o.x + o.w / 2, o.z - o.d / 2]];
+    // Boşluk delikli düz yüzey (depth > 0 ise kalın levha)
+    function slabGeo(poly, uvSize, depth = 0) {
+      const path = (T, p) => { const t = new T(); p.forEach(([x, z], i) => i ? t.lineTo(x, -z) : t.moveTo(x, -z)); t.closePath(); return t; };
+      const sh = path(THREE.Shape, poly);
+      activeObstacles.forEach(o => { if (o.pit) sh.holes.push(path(THREE.Path, pitPoly(o))); });
+      const g = depth ? new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }) : new THREE.ShapeGeometry(sh);
+      if (!depth) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / uvSize + 0.5, p.getY(i) / uvSize + 0.5); }
+      return g;
+    }
+    const swapGeo = (mesh, g) => { mesh.geometry.dispose(); mesh.geometry = g; };
+    const wallBody = new THREE.Mesh(new THREE.BufferGeometry(), wallMat), wallCope = new THREE.Mesh(new THREE.BufferGeometry(), copeMat);
+    [wallBody, wallCope].forEach(m => { m.castShadow = m.receiveShadow = true; scene.add(m); });
+    const groundFull = infiniteFloor.geometry;
+
+    // Mermi/nişan için duvar kenarı: içeriden dışarı bakan en yakın kenar
+    function rayWalls(ox, oz, dx, dz, size, sh) {
+      const p = arenaPoly(size, sh); let best = null;
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length], n = edgeN(a, b), f = dx * n[0] + dz * n[1];
+        if (f < 1e-6) continue;
+        const t = ((a[0] - ox) * n[0] + (a[1] - oz) * n[1]) / f;
+        if (t <= 0.001 || (best && t >= best.t)) continue;
+        const ex = b[0] - a[0], ez = b[1] - a[1], u = ((ox + dx * t - a[0]) * ex + (oz + dz * t - a[1]) * ez) / (ex * ex + ez * ez);
+        if (u > -1e-4 && u < 1.0001) best = { t, nx: -n[0], nz: -n[1] };
+      }
+      return best;
+    }
+    // Noktayı duvarların iç tarafında tutar (m: duvara en az mesafe)
+    function keepInside(x, z, size, sh, m = PLAYER_RADIUS * 0.65) {
+      const h = size / 2, sx = x < 0 ? -1 : 1, sz = z < 0 ? -1 : 1;
+      let ax = Math.min(Math.abs(x), Math.max(0.55, h - m)), az = Math.min(Math.abs(z), Math.max(0.55, h * sh.kz - m));
+      if (sh.c > 0.004) {
+        if (sh.notch) {
+          const e = h * (1 - sh.c) - m;
+          if (ax > e && az > e) { if (ax < az) ax = e; else az = e; }
+        } else {
+          const over = ax + az - (h * (2 - sh.c) - m * Math.SQRT2);
+          if (over > 0) { ax -= over / 2; az -= over / 2; }
+        }
+      }
+      return { x: ax * sx, z: az * sz };
+    }
+    const isInside = (x, z, size, sh, m) => { const k = keepInside(x, z, size, sh, m); return Math.abs(k.x - x) + Math.abs(k.z - z) < 1e-6; };
+    const pitHas = (o, x, z, pad) => o.round ? Math.hypot(x - o.x, z - o.z) < o.w / 2 + pad : Math.abs(x - o.x) < o.w / 2 + pad && Math.abs(z - o.z) < o.d / 2 + pad;
+    const overPit = (x, z) => activeObstacles.some(o => o.pit && pitHas(o, x, z, 0));
+
+    // Engeller ve boşluklar
     const obstacleMeshes = [];
+    const pitMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     function clearObstacles() {
-      obstacleMeshes.forEach(m => scene.remove(m));
+      obstacleMeshes.forEach(m => { scene.remove(m); m.geometry.dispose(); });
       obstacleMeshes.length = 0;
+      const had = activeObstacles.some(o => o.pit);
       activeObstacles = [];
+      if (had) { infiniteFloor.geometry = groundFull; updateArenaMeshes(state.arenaSize); }
     }
     function rebuildObstacles(list) {
       clearObstacles();
       activeObstacles = list || [];
+      const add = (geo, mat, x, y, z, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = shadow; scene.add(m); obstacleMeshes.push(m); return m; };
       activeObstacles.forEach(o => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(o.w, WALL_HEIGHT * 0.95, o.d), wallMat);
-        m.position.set(o.x, (WALL_HEIGHT * 0.95) / 2, o.z);
-        m.castShadow = true; m.receiveShadow = true;
-        scene.add(m); obstacleMeshes.push(m);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(o.w + 0.1, 0.12, o.d + 0.1), copeMat);
-        cap.position.set(o.x, WALL_HEIGHT * 0.95 + 0.06, o.z);
-        cap.castShadow = true; cap.receiveShadow = true;
-        scene.add(cap); obstacleMeshes.push(cap);
+        if (!o.pit) {
+          add(new THREE.BoxGeometry(o.w, WALL_HEIGHT * 0.95, o.d), wallMat, o.x, (WALL_HEIGHT * 0.95) / 2, o.z);
+          add(new THREE.BoxGeometry(o.w + 0.1, 0.12, o.d + 0.1), copeMat, o.x, WALL_HEIGHT * 0.95 + 0.06, o.z);
+          return;
+        }
+        // Dibe doğru kararan çukur + alçak kenarlık
+        const p = pitPoly(o), inn = offsetPoly(p, -0.01), H = [0.1, -0.7, -1.7, -3.2], K = [0.7, 0.4, 0.15, 0.02], qs = [];
+        inn.forEach((a, i) => {
+          const b = inn[(i + 1) % inn.length], n = edgeN(a, b), k = 0.8 + 0.2 * n[1];
+          for (let l = 0; l < 3; l++) qs.push({ p: [[a[0], H[l], a[1]], [b[0], H[l], b[1]], [b[0], H[l + 1], b[1]], [a[0], H[l + 1], a[1]]], n: [-n[0], 0, -n[1]], col: [K[l] * k, K[l] * k, K[l + 1] * k, K[l + 1] * k] });
+          qs.push({ p: [[a[0], H[3], a[1]], [b[0], H[3], b[1]], [o.x, H[3], o.z], [o.x, H[3], o.z]], n: [0, 1, 0], col: [K[3], K[3], K[3], K[3]] });
+        });
+        add(quadGeo(qs), pitMat, 0, 0, 0, false);
+        add(ringGeo(p, offsetPoly(p, 0.17), 0.08, 0.2), copeMat, 0, 0, 0);
       });
+      if (activeObstacles.some(o => o.pit)) infiniteFloor.geometry = slabGeo([[120, 120], [-120, 120], [-120, -120], [120, -120]], 240);
+      updateArenaMeshes(state.arenaSize);
     }
 
     // Upgrade küreleri (aynı turda en fazla 3 tane)
@@ -1678,25 +1794,19 @@
     }
 
     function updateArenaMeshes(size) {
-      const h = size / 2;
-      const offset = h + WALL_THICKNESS / 2;
-      activeFloor.scale.set(size, 1, size);
-      apronSlab.scale.set(size + 3.6, 1, size + 3.6);
+      const p = arenaPoly(size, arenaCur), c = arenaCur.c < 0.004 ? 0 : arenaCur.c;
+      swapGeo(activeFloor, slabGeo(offsetPoly(p, 0.1), size));
+      swapGeo(apronSlab, slabGeo(offsetPoly(p, 1.8), 1, 0.34));
+      swapGeo(wallBody, ringGeo(p, offsetPoly(p, WALL_THICKNESS), 0, WALL_HEIGHT));
+      swapGeo(wallCope, ringGeo(offsetPoly(p, -0.08), offsetPoly(p, WALL_THICKNESS + 0.08), WALL_HEIGHT, WALL_HEIGHT + 0.14));
       tileTex.repeat.set(Math.max(2, size / 3.8), Math.max(2, size / 3.8));
 
-      [[0, -offset, 0], [0, offset, 0], [-offset, 0, Math.PI / 2], [offset, 0, Math.PI / 2]].forEach(([x, z, rot], i) => {
-        wallBodies[i].scale.set(size + WALL_THICKNESS, 1, 1);
-        wallBodies[i].position.set(x, WALL_HEIGHT / 2, z);
-        wallBodies[i].rotation.y = rot;
-        wallCopes[i].scale.set(size + WALL_THICKNESS + 0.14, 1, 1);
-        wallCopes[i].position.set(x, WALL_HEIGHT + 0.07, z);
-        wallCopes[i].rotation.y = rot;
-      });
-
-      const po = h + WALL_THICKNESS * 0.66;
-      [[-po, -po], [po, -po], [-po, po], [po, po]].forEach(([x, z], i) => {
-        cornerAnchors[i].grp.position.x = x;
-        cornerAnchors[i].grp.position.z = z;
+      // Köşe objeleri: kesik köşede çapraz duvarın ortasında, girintide iç köşede durur
+      const cutC = c && !arenaCur.notch, m = size / 2 * (cutC ? 1 - c / 2 : 1 - c), po = WALL_THICKNESS * (cutC ? 0.42 : 0.66);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z], i) => {
+        const g = cornerAnchors[i].grp;
+        g.position.x = x * (m + po); g.position.z = z * (m * arenaCur.kz + po);
+        g.rotation.y = cutC ? Math.min(1, c / 0.15) * Math.PI / 4 : 0;
       });
     }
     updateArenaMeshes(ARENA_STAGES[0]);
@@ -2271,7 +2381,23 @@
       body.rotation.x = Math.PI / 2;
       const head = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.24, 12), matOpaque(hex, { rawMap: true, roughness: 0.5 }));
       head.rotation.x = Math.PI / 2; head.position.z = 0.36;
-      g.add(body, head); g.visible = false; scene.add(g);
+      g.add(body, head);
+      // Füze: gövde, oyuncu renginde burun ve kanatlar, arkada alev (+z ileri)
+      const R = new THREE.Group(), shell = matOpaque(0xe9e2d2, { rawMap: true, roughness: 0.42 }), tint = matOpaque(hex, { rawMap: true, roughness: 0.45 }), steel = matOpaque(0x4a4744, { rawMap: true, roughness: 0.5 });
+      const part = (geo, mat, z) => { const m = new THREE.Mesh(geo, mat); m.position.z = z; m.castShadow = true; R.add(m); return m; };
+      const tube = pts => { const q = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 20); q.rotateX(Math.PI / 2); return q; };
+      part(tube([[0, -0.5], [0.1, -0.5], [0.145, -0.42], [0.16, -0.1], [0.16, 0.25], [0.15, 0.32]]), shell, 0);
+      part(tube([[0.152, 0.31], [0.135, 0.45], [0.09, 0.59], [0.035, 0.68], [0, 0.7]]), tint, 0);
+      part(tube([[0.163, 0.02], [0.167, 0.05], [0.167, 0.1], [0.163, 0.13]]), tint, 0);
+      part(tube([[0.07, -0.5], [0.12, -0.6], [0.09, -0.6], [0.05, -0.5]]), steel, 0);
+      const fs = new THREE.Shape(); fs.moveTo(0.12, -0.12); fs.lineTo(0.34, -0.42); fs.lineTo(0.34, -0.6); fs.lineTo(0.1, -0.46); fs.closePath();
+      const fin = new THREE.ExtrudeGeometry(fs, { depth: 0.035, bevelEnabled: false }); fin.translate(0, 0, -0.0175); fin.rotateX(Math.PI / 2);
+      for (let i = 0; i < 4; i++) { const m = part(fin, tint, 0); m.rotation.z = Math.PI / 4 + i * Math.PI / 2; }
+      const flame = part(tube([[0.075, -0.58], [0.1, -0.7], [0.06, -0.92], [0, -1.15]]), new THREE.MeshBasicMaterial({ color: linHex(0xff9a2e) }), 0), core = part(tube([[0.045, -0.57], [0.055, -0.68], [0, -0.92]]), new THREE.MeshBasicMaterial({ color: linHex(0xffe7a6) }), 0);
+      flame.castShadow = core.castShadow = false; flame.scale.set(1, 1, 1);
+      R.visible = false; g.add(R);
+      g.userData = { body, head, rocket: R, flame };
+      g.visible = false; scene.add(g);
       return g;
     }
 
@@ -2299,19 +2425,14 @@
       return { t: tmin, nx, nz };
     }
 
-    function rayArena(ox, oz, angle, half) {
+    function rayArena(ox, oz, angle, half, shape = arenaCur) {
       const dx = Math.sin(angle), dz = Math.cos(angle);
       let bestT = Infinity, nx = 0, nz = 0;
-      if (Math.abs(dx) > 1e-6) {
-        const a = (-half - ox) / dx; if (a > 0.001 && a < bestT) { bestT = a; nx = 1; nz = 0; }
-        const b = (half - ox) / dx;  if (b > 0.001 && b < bestT) { bestT = b; nx = -1; nz = 0; }
-      }
-      if (Math.abs(dz) > 1e-6) {
-        const a = (-half - oz) / dz; if (a > 0.001 && a < bestT) { bestT = a; nx = 0; nz = 1; }
-        const b = (half - oz) / dz;  if (b > 0.001 && b < bestT) { bestT = b; nx = 0; nz = -1; }
-      }
+      const w = rayWalls(ox, oz, dx, dz, half * 2, shape);
+      if (w) { bestT = w.t; nx = w.nx; nz = w.nz; }
       for (let i = 0; i < activeObstacles.length; i++) {
         const o = activeObstacles[i];
+        if (o.pit) continue; // Boşluğun üstünden mermi geçer
         const hit = rayBox(ox, oz, dx, dz, o.x - o.w / 2, o.x + o.w / 2, o.z - o.d / 2, o.z + o.d / 2);
         if (hit && hit.t < bestT) { bestT = hit.t; nx = hit.nx; nz = hit.nz; }
       }
@@ -2422,6 +2543,14 @@
       const l = life * (0.7 + Math.random() * 0.6);
       particles.push({ mesh: m, vx: dx * speed, vy: up, vz: dz * speed, life: l, max: l, g, fx: size * (state.killcam ? 1 : 2.1) * (0.8 + Math.random() * 0.5), spin });
     }
+    const smokeGeo = new THREE.SphereGeometry(1, 9, 7), smokeMats = [0xd9d4cb, 0xbdb7ad, 0x9f9a92].map(h => new THREE.MeshLambertMaterial({ color: linHex(h), transparent: true, opacity: 0.62, depthWrite: false }));
+    const fireMats = [0xffa032, 0xffd670, 0xe8632a].map(h => new THREE.MeshBasicMaterial({ color: linHex(h) }));
+    function fxSmoke(x, z, spread, up, size, fire = false) {
+      if (particles.length > 460) return;
+      const m = new THREE.Mesh(smokeGeo, (fire ? fireMats : smokeMats)[Math.floor(Math.random() * 3)]), a = Math.random() * 6.28, v = spread * (0.4 + Math.random() * 0.6), l = (fire ? 0.28 : 0.75) * (0.7 + Math.random() * 0.6);
+      m.position.set(x, MUZZLE_Y, z); m.scale.setScalar(0.001); scene.add(m);
+      particles.push({ mesh: m, vx: Math.cos(a) * v, vy: up * (0.5 + Math.random()), vz: Math.sin(a) * v, life: l, max: l, g: fire ? 1 : -0.4, fx: size * (0.7 + Math.random() * 0.6), spin: 0, smoke: true });
+    }
     function fxTrail(charId, x, z) {
       fxSpawn(charId, x + (Math.random() - 0.5) * 0.16, MUZZLE_Y + (Math.random() - 0.5) * 0.16, z + (Math.random() - 0.5) * 0.16, Math.random() - 0.5, Math.random() - 0.5, 0.9, 0.3 + Math.random() * 0.5, 0.6);
     }
@@ -2487,7 +2616,8 @@
       lockedCount: 0,
       totalCount: 2,
       orbs: [], // { x, z, upgradeId, taken }
-      noOrbStreak: 0
+      noOrbStreak: 0,
+      shapeId: 'kare'
     };
 
     function getTiming() {
@@ -2659,7 +2789,12 @@
       let rx = x, rz = z;
       for (let i = 0; i < activeObstacles.length; i++) {
         const o = activeObstacles[i];
-        const hx = o.w / 2 + r * 0.72, hz = o.d / 2 + r * 0.72;
+        const pad = r * (o.pit ? 1.05 : 0.72), hx = o.w / 2 + pad, hz = o.d / 2 + pad;
+        if (o.round) {
+          const d = Math.hypot(rx - o.x, rz - o.z);
+          if (d < hx) { const k = hx / (d || 1); rx = o.x + (d ? (rx - o.x) * k : hx); rz = o.z + (rz - o.z) * k; }
+          continue;
+        }
         const dx = rx - o.x, dz = rz - o.z;
         if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
           const px = hx - Math.abs(dx), pz = hz - Math.abs(dz);
@@ -2814,8 +2949,8 @@
       }));
     }
     function applyRemoteInput(p, msg) {
-      const lim = Math.max(0.55, state.targetArenaSize / 2 - PLAYER_RADIUS * 0.65);
-      p.x = clamp(num(msg.x), -lim, lim); p.z = clamp(num(msg.z), -lim, lim); p.angle = num(msg.angle);
+      const k = keepInside(num(msg.x), num(msg.z), state.targetArenaSize, arenaTgt);
+      p.x = k.x; p.z = k.z; p.angle = num(msg.angle);
     }
 
     let peer = null;
@@ -3195,7 +3330,7 @@
           } else if (msg.type === 'ROUND_START') {
             if (msg.players) state.players = cleanPlayers(msg.players);
             pruneStaleFigs();
-            beginRound(msg.roundId, msg.shrinkIdx, msg.isShrink, msg.bannerText, msg.bannerSub, msg.orbs, msg.obstacles, msg.themeIdx);
+            beginRound(msg.roundId, msg.shrinkIdx, msg.isShrink, msg.bannerText, msg.bannerSub, msg.orbs, msg.obstacles, msg.themeIdx, msg.shape);
           } else if (msg.type === 'STATE_SYNC') {
             state.lockedCount = msg.lockedCount || 0;
             state.totalCount = msg.totalCount || getAlivePlayers().length;
@@ -3285,7 +3420,7 @@
       state.players.forEach(p => { p.score = 0; p.locked = false; p.upgrade = null; });
       closeHomeMenu(); ui.specBar.classList.add('hidden');
       clearTimeout(state.bannerTimer); ui.banner.classList.add('hidden');
-      state.fireData = null; state.orbs = [];
+      state.fireData = null; state.orbs = []; arenaTgt = ARENA_SHAPES.kare;
       clearTimers(); clearActiveFigs(); clearObstacles();
       hideOrbs();
       [ui.hud, ui.hint, ui.upgradeBar, ui.reactionBar, ui.menuIcon, ui.gameOver].forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
@@ -3339,7 +3474,7 @@
       const c = alive >= 7 ? [1, 0.9, 0.7] : alive >= 5 ? [1, 0.75] : alive >= 3 ? [0.9, 0.3] : [fresh ? 0.8 : 0.3];
       return c.map(v => v * ORB_STAGE[stage]);
     }
-    function pickOrbs(stage, alive, fresh, obstacles) {
+    function pickOrbs(stage, alive, fresh, obstacles, shape) {
       if (!ORB_STAGE[stage]) return [];
       let count = orbChances(alive, stage, fresh).filter(v => Math.random() < v).length;
       // Yeni raundlar üst üste iki kez boş geçmesin
@@ -3350,7 +3485,7 @@
         for (let i = 0; i < 80; i++) {
           const a = Math.random() * Math.PI * 2, d = 2.6 + Math.random() * Math.max(0, lim - 2.4);
           const x = Math.cos(a) * d, z = Math.sin(a) * d;
-          if (obstacles.some(o => Math.abs(x - o.x) < o.w / 2 + 1.0 && Math.abs(z - o.z) < o.d / 2 + 1.0)) continue;
+          if (!isInside(x, z, ARENA_STAGES[stage], shape, 1.2) || obstacles.some(o => pitHas(o, x, z, 1.0))) continue;
           if (list.some(o => Math.hypot(o.x - x, o.z - z) < Math.min(4, lim * 1.2))) continue;
           list.push({ x, z, upgradeId: pool[n].id, taken: false }); break;
         }
@@ -3359,9 +3494,17 @@
     }
 
     function pickObstacles(size) {
-      const list = OBSTACLE_PRESETS[size] || [[]];
+      const set = OBSTACLE_PRESETS[size], r = Math.random();
+      if (!set || r < 0.25) return [];
+      const list = r < 0.63 ? set.walls : set.pits;
       return list[Math.floor(Math.random() * list.length)];
     }
+    // Kare en sık çıkar; şekil raund boyunca aynı kalır
+    function pickShape() {
+      const r = Math.random();
+      return r < 0.5 ? 'kare' : r < 0.68 ? 'kesik' : r < 0.84 ? 'genis' : 'arti';
+    }
+    const shapeFor = (id, stage) => ARENA_SHAPES[stage < SQUARE_FROM && Object.prototype.hasOwnProperty.call(ARENA_SHAPES, id) ? id : 'kare'];
 
     function startMatchLocal(isAuthoritative = true) {
       state.roundId = 1;
@@ -3381,12 +3524,13 @@
           p.x = 0; p.z = 0; p.angle = ang;
         });
         const obstacles = pickObstacles(ARENA_STAGES[0]);
-        const orbs = pickOrbs(0, getAlivePlayers().length, true, obstacles);
+        const shape = pickShape();
+        const orbs = pickOrbs(0, getAlivePlayers().length, true, obstacles, shapeFor(shape, 0));
         const themeIdx = Math.floor(Math.random() * THEMES.length);
         if (state.mode === 'host') {
-          broadcast({ type: 'ROUND_START', roundId: 1, shrinkIdx: 0, isShrink: false, players: cleanPlayers(state.players), orbs, obstacles, themeIdx });
+          broadcast({ type: 'ROUND_START', roundId: 1, shrinkIdx: 0, isShrink: false, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape });
         }
-        beginRound(1, 0, false, '', '', orbs, obstacles, themeIdx);
+        beginRound(1, 0, false, '', '', orbs, obstacles, themeIdx, shape);
       }
     }
 
@@ -3407,7 +3551,7 @@
     function matchSnapshot() {
       return {
         phase: state.phase, timer: state.timer, roundId: state.roundId, shrinkIdx: state.shrinkIdx,
-        orbs: state.orbs, obstacles: activeObstacles, themeIdx: activeThemeIdx
+        orbs: state.orbs, obstacles: activeObstacles, themeIdx: activeThemeIdx, shape: state.shapeId
       };
     }
     function watchMatch(m) {
@@ -3415,7 +3559,7 @@
       state.arenaSize = state.targetArenaSize = ARENA_STAGES[state.shrinkIdx];
       showMatchView();
       const orbs = m.phase === 'ORB_PREVIEW' ? m.orbs : [];
-      beginRound(state.roundId, state.shrinkIdx, false, '', '', orbs, m.obstacles, num(m.themeIdx));
+      beginRound(state.roundId, state.shrinkIdx, false, '', '', orbs, m.obstacles, num(m.themeIdx), m.shape);
       if (m.phase === 'REVEAL') beginRevealPhase(state.players);
       else if (m.phase === 'STEALTH' || m.phase === 'STEALTH_WAIT') {
         state.phase = m.phase;
@@ -3435,17 +3579,18 @@
       if (on) ui.hint.classList.add('hidden');
     }
 
-    function beginRound(roundId, shrinkIdx, isShrink, customBanner = '', customSub = '', orbData = [], obsList = [], themeIdx = 0) {
+    function beginRound(roundId, shrinkIdx, isShrink, customBanner = '', customSub = '', orbData = [], obsList = [], themeIdx = 0, shapeId = 'kare') {
       state.roundId = roundId;
       state.shrinkIdx = shrinkIdx;
       state.targetArenaSize = ARENA_STAGES[shrinkIdx];
       state.orbs = orbData || [];
+      state.shapeId = shapeId;
+      arenaTgt = shapeFor(shapeId, shrinkIdx);
+      if (!isShrink) { state.arenaSize = state.targetArenaSize; Object.assign(arenaCur, arenaTgt); }
       rebuildObstacles(obsList);
       setThemeSmooth(themeIdx);
 
       if (!isShrink) {
-        state.arenaSize = state.targetArenaSize;
-        updateArenaMeshes(state.arenaSize);
         applyFittedCameraInstant(state.targetArenaSize);
       } else {
         sfx.shrink();
@@ -3530,7 +3675,7 @@
       state.netAcc = 1;
 
       const title = customBanner || (isShrink ? `ALAN KÜÇÜLDÜ: ${state.targetArenaSize}m` : `Tur ${state.roundId}`);
-      const sub = customSub || (isShrink ? 'Kalanlar devam ediyor!' : `${aliveCount} kişi hayatta · ${tm.stealth.toFixed(0)} saniyen var`);
+      const sub = customSub || (isShrink ? 'Kalanlar devam ediyor!' : `${aliveCount} kişi hayatta · ${tm.stealth.toFixed(0)} saniyen var`) + (activeObstacles.some(o => o.pit) ? ' · Mermi boşluğun üstünden geçer' : '');
       showBanner(title, sub, 1300);
     }
 
@@ -3575,7 +3720,7 @@
         killOrder.forEach(k => {
           const v = alivePlayers.find(p => p.id === k.targetId);
           if (!v) return;
-          if (Math.min(Math.abs(v.x), Math.abs(v.z)) > half - 1.8) give(v.id, 'kose');
+          if (!isInside(v.x, v.z, half * 2, arenaTgt, 1.3) && Math.abs(v.x) > half * 0.45 && Math.abs(v.z) > half * arenaTgt.kz * 0.45) give(v.id, 'kose');
           else if (Math.hypot(v.x, v.z) < 0.25) give(v.id, 'kipirdamadi');
         });
       }
@@ -3616,11 +3761,11 @@
       alivePlayers.forEach(shooter => {
         const up = shooter.upgrade;
         const speed = up === 'speed' ? BULLET_SPEED * 1.65 : BULLET_SPEED;
-        const extraPad = up === 'big' ? 0.24 : BULLET_HIT_PAD;
+        const extraPad = up === 'big' ? 0.36 : BULLET_HIT_PAD;
         const hasBounce = (up === 'bounce');
         const hasBlast = (up === 'blast');
 
-        const w1 = rayArena(shooter.x, shooter.z, shooter.angle, half);
+        const w1 = rayArena(shooter.x, shooter.z, shooter.angle, half, arenaTgt);
         let bestT = w1.t;
         let hitTargetId = null;
 
@@ -3640,7 +3785,7 @@
           const rdx = dx1 - 2 * dot * w1.nx, rdz = dz1 - 2 * dot * w1.nz;
           const rAngle = Math.atan2(rdx, rdz);
           const sx2 = w1.x + w1.nx * 0.03, sz2 = w1.z + w1.nz * 0.03;
-          const w2 = rayArena(sx2, sz2, rAngle, half);
+          const w2 = rayArena(sx2, sz2, rAngle, half, arenaTgt);
           let bestT2 = w2.t;
           alivePlayers.forEach(target => {
             if (target.id === shooter.id) return;
@@ -3859,7 +4004,8 @@
       state.fireData.shots.forEach(s => {
         const b = bullets[s.slot % SLOT_COLORS.length];
         b.visible = true;
-        b.scale.setScalar(s.hasBig ? 1.65 : 1.0);
+        b.scale.setScalar(s.hasBig ? 1.55 : 1.0);
+        b.userData.rocket.visible = !!s.hasBig; b.userData.body.visible = b.userData.head.visible = !s.hasBig;
         b.position.set(s.sx, MUZZLE_Y, s.sz);
         b.rotation.y = s.angle;
         const f = activeFigs.get(s.shooterId);
@@ -3868,6 +4014,7 @@
         fxMuzzle(charOf(s.shooterId), s.sx + Math.sin(s.angle) * 0.8, s.sz + Math.cos(s.angle) * 0.8, s.angle);
       });
       sfx.fire();
+      if (state.fireData.shots.some(s => s.hasBig)) sfx.rocket();
       new Set(state.fireData.shots.map(s => charOf(s.shooterId))).forEach(c => sfx.voice(c));
       if (state.killcam) {
         sfx.slowWhoosh();
@@ -3966,14 +4113,15 @@
       starters.forEach((p, i) => { p.x = 0; p.z = 0; p.angle = (i / starters.length) * Math.PI * 2; });
 
       const obstacles = pickObstacles(nextSize);
-      const orbs = pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles);
+      const shape = isFreshRound ? pickShape() : state.shapeId;
+      const orbs = pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape, nextShrinkIdx));
       const themeIdx = isFreshRound ? Math.floor(Math.random() * THEMES.length) : activeThemeIdx;
       const bannerText = fd.outcome === 'elim' ? `${ARENA_STAGES[nextShrinkIdx]}m DEVAM` : (isFreshRound ? 'YENİ RAUND' : '');
       const bannerSub = fd.outcome === 'elim' ? `${getAlivePlayers().length} kişi hayatta · Puan için sona kal!` : '';
       if (state.mode === 'host') {
-        broadcast({ type: 'ROUND_START', roundId: nextRound, shrinkIdx: nextShrinkIdx, isShrink, bannerText, bannerSub, players: cleanPlayers(state.players), orbs, obstacles, themeIdx });
+        broadcast({ type: 'ROUND_START', roundId: nextRound, shrinkIdx: nextShrinkIdx, isShrink, bannerText, bannerSub, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape });
       }
-      beginRound(nextRound, nextShrinkIdx, isShrink, bannerText, bannerSub, orbs, obstacles, themeIdx);
+      beginRound(nextRound, nextShrinkIdx, isShrink, bannerText, bannerSub, orbs, obstacles, themeIdx, shape);
     }
 
     /* =========================================================================
@@ -4278,6 +4426,7 @@
       infiniteFloor.material.color.lerp(tgtInf, tl);
       wallMat.color.lerp(tgtWall, tl);
       copeMat.color.lerp(tgtCope, tl);
+      pitMat.color.copy(apronSlab.material.color).multiplyScalar(0.45).add(copeMat.color); // Karanlık modda da duvarları seçilsin
       hemiLight.color.lerp(tgtHemi, tl);
       sun.color.lerp(tgtSun, tl);
       const th = THEMES[activeThemeIdx];
@@ -4316,8 +4465,11 @@
       });
 
       // Arena küçülme (sadece fark varsa güncelle)
-      if (Math.abs(state.arenaSize - state.targetArenaSize) > 0.002) {
-        state.arenaSize = lerp(state.arenaSize, state.targetArenaSize, Math.min(1, dt * 4.2));
+      if (Math.abs(state.arenaSize - state.targetArenaSize) > 0.002 || arenaCur.c !== arenaTgt.c || arenaCur.kz !== arenaTgt.kz) {
+        const q = Math.min(1, dt * 4.2);
+        state.arenaSize = lerp(state.arenaSize, state.targetArenaSize, q);
+        arenaCur.c = lerp(arenaCur.c, arenaTgt.c, q); arenaCur.kz = lerp(arenaCur.kz, arenaTgt.kz, q);
+        if (Math.abs(arenaCur.c - arenaTgt.c) + Math.abs(arenaCur.kz - arenaTgt.kz) < 0.004) Object.assign(arenaCur, arenaTgt);
         updateArenaMeshes(state.arenaSize);
       }
 
@@ -4326,9 +4478,9 @@
         p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
         const ps = Math.max(0.01, p.life / p.max);
         if (p.fx) {
-          p.mesh.scale.setScalar(p.fx * Math.max(0.01, Math.min(1, ps * 2) * Math.min(1, (1 - ps) * 14 + 0.25)));
+          p.mesh.scale.setScalar(p.fx * (p.smoke ? Math.max(0.01, (0.35 + (1 - ps) * 0.9) * Math.min(1, ps * 3)) : Math.max(0.01, Math.min(1, ps * 2) * Math.min(1, (1 - ps) * 14 + 0.25))));
           p.mesh.rotation.x += p.spin * dt; p.mesh.rotation.y += p.spin * 0.7 * dt;
-          if (p.mesh.position.y < 0.14) { p.mesh.position.y = 0.14; p.vx = p.vz = p.vy = p.spin = 0; }
+          if (p.mesh.position.y < 0.14 && !overPit(p.mesh.position.x, p.mesh.position.z)) { p.mesh.position.y = 0.14; p.vx = p.vz = p.vy = p.spin = 0; }
         } else if (p.flat) {
           const k = Math.min(1, ps * 2.5);
           p.mesh.scale.set(0.55 * k, 0.16 * k, 1.1 * k);
@@ -4374,13 +4526,13 @@
         document.getElementById('hudTimerBar').style.width = `${(state.timer / tm.stealth) * 100}%`;
         document.getElementById('hudTimerBar').style.backgroundColor = state.timer <= 3 ? '#c45742' : '#6f8a75';
 
-        const lim = Math.max(0.55, state.arenaSize / 2 - PLAYER_RADIUS * 0.65);
+        const inArena = (x, z) => keepInside(x, z, state.arenaSize, arenaCur);
         const me = getMe();
         let moving = false;
 
         if (me && me.alive && state.phase === 'STEALTH') {
           // Alan küçülürken kimse duvarın içinde/dışında kalmasın
-          me.x = clamp(me.x, -lim, lim); me.z = clamp(me.z, -lim, lim);
+          const k0 = inArena(me.x, me.z); me.x = k0.x; me.z = k0.z;
           let mx = 0, mz = 0;
           if (keys['KeyW'] || keys['arrowup']) mz -= 1;
           if (keys['KeyS'] || keys['arrowdown']) mz += 1;
@@ -4388,11 +4540,9 @@
           if (keys['KeyD'] || keys['arrowright']) mx += 1;
           if (mx || mz) {
             const l = Math.hypot(mx, mz) * (keys['ShiftLeft'] || keys['ShiftRight'] ? 2.4 : 1); // Shift: yavaş yürü
-            const nx = clamp(me.x + (mx / l) * MOVE_SPEED * dt, -lim, lim);
-            const nz = clamp(me.z + (mz / l) * MOVE_SPEED * dt, -lim, lim);
-            const col = resolveObstacleCollision(nx, nz, PLAYER_RADIUS);
-            me.x = clamp(col.x, -lim, lim);
-            me.z = clamp(col.z, -lim, lim);
+            const n1 = inArena(me.x + (mx / l) * MOVE_SPEED * dt, me.z + (mz / l) * MOVE_SPEED * dt);
+            const col = resolveObstacleCollision(n1.x, n1.z, PLAYER_RADIUS), n2 = inArena(col.x, col.z);
+            me.x = n2.x; me.z = n2.z;
             moving = true;
             checkOrbPickup(me);
           }
@@ -4476,15 +4626,18 @@
           const tt = clamp((state.shotElapsed - seg.tStart) / Math.max(0.001, seg.dur), 0, 1);
           b.position.set(lerp(seg.sx, seg.ex, tt), MUZZLE_Y, lerp(seg.sz, seg.ez, tt));
           b.rotation.y = seg.angle;
+          if (s.hasBig) { b.userData.rocket.rotation.z = state.shotElapsed * 5; const q = 0.85 + Math.random() * 0.35; b.userData.flame.scale.set(q, q, 0.8 + Math.random() * 0.5); }
           if (state.impactDone || s._hit) return;
           // İz: kat edilen yola göre bırakılır, ağır çekimde de aynı sıklıkta görünür
           const px = b.userData.px, pz = b.userData.pz;
           if (s._d && px !== undefined) {
             s._acc = (s._acc || 0) + Math.hypot(b.position.x - px, b.position.z - pz);
-            for (let n = 0; s._acc > 0.26 && n < 6; n++) { s._acc -= 0.26; const q = Math.random(); fxTrail(charOf(s.shooterId), lerp(px, b.position.x, q), lerp(pz, b.position.z, q)); }
+            for (let n = 0; s._acc > 0.26 && n < 6; n++) { s._acc -= 0.26; const q = Math.random(), tx = lerp(px, b.position.x, q), tz = lerp(pz, b.position.z, q); fxTrail(charOf(s.shooterId), tx, tz);
+              if (s.hasBig) { const bx = tx - Math.sin(seg.angle) * 1.6, bz = tz - Math.cos(seg.angle) * 1.6; fxSmoke(bx, bz, 0.35, 0.35, 0.3); fxSmoke(bx, bz, 0.35, 0.35, 0.22); } }
           }
           s._d = 1; b.userData.px = b.position.x; b.userData.pz = b.position.z;
-          if (state.shotElapsed >= s.dur) { s._hit = true; b.visible = false; fxImpact(charOf(s.shooterId), s.ex, s.ez, s.hasBig || s.hasBlast); }
+          if (state.shotElapsed >= s.dur) { s._hit = true; b.visible = false; fxImpact(charOf(s.shooterId), s.ex, s.ez, s.hasBig || s.hasBlast);
+            if (s.hasBig) { for (let i = 0; i < 12; i++) { fxSmoke(s.ex, s.ez, 2.2, 1.4, 0.42); fxSmoke(s.ex, s.ez, 3, 1.2, 0.3, true); } sfx.boom(); } }
         });
 
         // Orijinal mermi yakın çekim kamerası (Killcam)
@@ -4709,7 +4862,7 @@
       closeHomeMenu(); ui.specBar.classList.add('hidden');
       state.mode = 'lobby'; state.phase = 'LOBBY'; state.roomCode = '';
       state.players = []; state.myId = 'local-0';
-      state.targetArenaSize = ARENA_STAGES[0]; setThemeSmooth(0);
+      state.targetArenaSize = ARENA_STAGES[0]; arenaTgt = ARENA_SHAPES.kare; setThemeSmooth(0);
       clearTimeout(state.bannerTimer); ui.banner.classList.add('hidden');
       clearActiveFigs();
       clearObstacles();
