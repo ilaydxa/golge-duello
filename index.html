@@ -3388,17 +3388,20 @@
       let left = Math.min(clock.getDelta(), maxCatchUp);
       while (left > 0.0001) { const d = Math.min(left, 0.05); step(d); left -= d; }
     }
+    let lastFrameAt = 0;
     function loop() {
       requestAnimationFrame(loop);
       if (document.hidden) return;
+      lastFrameAt = performance.now();
       advance(0.3);
       renderer.render(scene, camera);
       renderRoomPreview(simTime);
       syncNameTags();
     }
-    // Host sekmeyi arkaya alınca maç herkes için donmasın
+    // Host sekmeyi arkaya alınca maç herkes için donmasın.
+    // Sekme "görünür" sayılsa bile tarayıcı çizimi durdurabilir; bu yüzden son kareye de bakılır.
     function startBackgroundTicker() {
-      const tick = () => { if (document.hidden) advance(1.5); };
+      const tick = () => { if (document.hidden || performance.now() - lastFrameAt > 250) advance(1.5); };
       try {
         const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })));
         w.onmessage = tick;
