@@ -1149,8 +1149,15 @@
     }
     const sfx = new AudioFX();
     // Lobide karaktere tıklama sesi: ağa gitmez, yalnızca tıklayan duyar; beklemeden art arda çalmaz
-    let pickVoiceAt = -1e9;
-    function pickVoice(c) { const n = performance.now(); if (n - pickVoiceAt < 1200) return; pickVoiceAt = n; sfx.unlock(); sfx.voice(c, 1, 0.08); }
+    // Aynı karakter 1,2 sn'de bir; başka karaktere geçince önceki ses bitince son seçilenin sesi çalar
+    let pickVoiceAt = -1e9, pickVoiceOf = null, pickVoiceTm = 0;
+    function pickVoice(c) {
+      clearTimeout(pickVoiceTm); sfx.unlock();
+      const gone = performance.now() - pickVoiceAt;
+      if (c === pickVoiceOf && gone < 1200) return;
+      const play = () => { pickVoiceAt = performance.now(); pickVoiceOf = c; if (state.phase === 'LOBBY') sfx.voice(c, 1, 0.05); };
+      if (gone >= 550) play(); else pickVoiceTm = setTimeout(play, 550 - gone);
+    }
 
     /* =========================================================================
        4. THREE.JS SAHNE, DİNAMİK TEMA & KÖŞE OBJELERİ
