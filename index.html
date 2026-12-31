@@ -416,10 +416,7 @@
             <span id="hudStage" class="font-mono-num font-extrabold text-[#2e2924]">1/8</span>
           </div>
           <div id="hudGoalBadge" class="glass-card rounded-full px-2.5 py-0.5 text-[9.5px] font-extrabold text-[#7a6957] font-mono-num">
-            Hedef: 3
-          </div>
-          <div id="hudThemeBadge" class="glass-card rounded-full px-2.5 py-0.5 text-[9px] font-extrabold text-[#6e6052]">
-            Klasik Avlu
+            Hedef: 3 puan
           </div>
           <div id="hudLockedCount" class="hidden glass-card rounded-full px-2.5 py-0.5 text-[9.5px] font-extrabold text-[#2e2924] font-mono-num">
             0/2 hazır
@@ -2080,8 +2077,6 @@
       tgtCope.setHex(isDarkMode ? th.copeDark : th.cope).convertSRGBToLinear();
       tgtHemi.setHex(th.hemi);
       tgtSun.setHex(th.sun);
-      const badge = document.getElementById('hudThemeBadge');
-      if (badge) badge.textContent = th.label;
     }
 
     function setThemeSmooth(idx) {
@@ -2711,6 +2706,22 @@
     /* Hazır 3B modeller (models/*.glb): kemikleri ve ağırlıkları dosyanın içinde, adları poseRig ile aynı.
        İnene kadar (ya da inmezse) kodla çizilen karakter görünür. */
     const HAT_W = 0.89, GLB = {};
+    // Kaşı tahminle değil, modelin yüzüne ışın atarak oturtur: yer ve eğim yüzeyden gelir
+    function seatBrows(geo, rig) {
+      const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()), rc = new THREE.Raycaster(), back = new THREE.Vector3(0, 0, -1);
+      return rig.eyes.map((e, i) => {
+        const w = rig.eyeR[0] * 1.5, y = e[1] + rig.eyeR[1] * 1.3, sd = i ? 1 : -1, n = new THREE.Vector3(), hits = [];
+        [0, -0.8, 0.8].forEach(k => {
+          rc.set(new THREE.Vector3(e[0] + k * w, y + k * sd * w * 0.42, e[2] + 0.14), back);
+          const h = rc.intersectObject(face)[0]; if (h) { hits.push(h.point); n.add(h.face.normal); }
+        });
+        if (!hits.length) return [e[0], y, e[2] + 0.03, Math.atan2(e[0] * 0.8, e[2]), rig.eyeR[0], sd, 0];
+        n.normalize();
+        // Uçlar da gömülmesin: yüzeye en çok yaklaşan nokta kadar dışarı al
+        const c = hits[0], out = Math.max(...hits.map(q => q.clone().sub(c).dot(n))) + 0.006;
+        return [c.x + n.x * out, c.y + n.y * out, c.z + n.z * out, Math.atan2(n.x, n.z), rig.eyeR[0], sd, -Math.asin(clamp(n.y, -1, 1))];
+      });
+    }
     function loadModels() {
       if (!THREE.GLTFLoader) return;
       const ld = new THREE.GLTFLoader();
@@ -2720,7 +2731,7 @@
           const mat = body.material; mat.metalnessMap = mat.roughnessMap; mat.metalness = 0.3; mat.side = THREE.FrontSide;
           const wmat = mat.clone(); mat.skinning = true;
           if (mat.map) mat.map.anisotropy = 4;
-          GLB[id] = { rig, body: body.geometry, weapon: wp && wp.geometry, wmat, M: { D: { ...CHAR_RIG[id], brow: rig.eyes.map((e, i) => { const yaw = Math.atan2(e[0] * 0.8, e[2]); return [e[0], e[1] + rig.eyeR[1] * 1.12, e[2] + 0.03, yaw, rig.eyeR[0], i ? 1 : -1]; }) }, geos: { glb: body.geometry } } };
+          GLB[id] = { rig, body: body.geometry, weapon: wp && wp.geometry, wmat, M: { D: { ...CHAR_RIG[id], brow: seatBrows(body.geometry, rig) }, geos: { glb: body.geometry } } };
           RIG_MAT['glb_' + id] = mat; swapFigs(id);
         }
         done();
@@ -2768,9 +2779,9 @@
         if (k === 'shell') { fur = m; m.onBeforeRender = () => {}; }
       }
       // Düelloda çatılan kaşlar (normalde gizli)
-      const brows = (M.D.brow || []).slice(0, 2).map(([x, y, z, yaw, rx, sd]) => {
+      const brows = (M.D.brow || []).slice(0, 2).map(([x, y, z, yaw, rx, sd, pitch = 0]) => {
         const m = new THREE.Mesh(browGeo, browMat); m.userData.shared = true; m.userData.sd = sd; m.userData.w = rx * 1.5; m.visible = false;
-        m.position.set(x - abs.head[0], y - abs.head[1], z - abs.head[2]); m.rotation.order = 'YXZ'; m.rotation.y = yaw; B.head.add(m); return m;
+        m.position.set(x - abs.head[0], y - abs.head[1], z - abs.head[2]); m.rotation.order = 'YXZ'; m.rotation.y = yaw; m.rotation.x = pitch; B.head.add(m); return m;
       });
       const horn = new THREE.Group(), W = glb ? {} : WEAPONS[charId];
       for (const k in W) { const m = new THREE.Mesh(W[k], RIG_MAT[k]); m.castShadow = true; m.userData.shared = true; horn.add(m); }
@@ -3401,7 +3412,7 @@
         b.classList.toggle('active', Number(b.dataset.winscore) === state.winScore);
       });
       document.getElementById('lobbyWinLabel').innerHTML = `${state.winScore} puana<br />ulaşan kazanır`;
-      document.getElementById('hudGoalBadge').textContent = `Hedef: ${state.winScore}`;
+      document.getElementById('hudGoalBadge').textContent = `Hedef: ${state.winScore} puan`;
       document.getElementById('guestWinScoreVal').textContent = String(state.winScore);
     }
 
@@ -3451,7 +3462,7 @@
         rightEl.innerHTML = cards.slice(half).join('');
       }
       document.getElementById('hudArenaLabel').textContent = `${state.targetArenaSize}m`;
-      document.getElementById('hudGoalBadge').textContent = `Hedef: ${state.winScore}`;
+      document.getElementById('hudGoalBadge').textContent = `Hedef: ${state.winScore} puan`;
       const dots = document.querySelectorAll('#shrinkDots .shrink-dot');
       dots.forEach((d, i) => {
         const on = i <= state.shrinkIdx, now = i === state.shrinkIdx;
@@ -3919,6 +3930,7 @@
           } else if (msg.type === 'STATE_SYNC') {
             state.lockedCount = msg.lockedCount || 0;
             state.totalCount = msg.totalCount || getAlivePlayers().length;
+            if (msg.hurry) hurryTimer();
             if (Array.isArray(msg.players)) {
               msg.players.forEach(sp => {
                 const p = state.players.find(pl => pl.id === sp.id);
@@ -4234,6 +4246,11 @@
       }
     }
 
+    // Hayattaki herkes kilitleyince beklemeye gerek yok: kalan süre 2 saniyeye iner (sonradan açılırsa geri uzamaz)
+    function hurryTimer() {
+      if (state.phase === 'STEALTH' && state.timer > 2) { state.timer = 2; state.lastSec = 3; }
+    }
+
     // Gizlilik fazında ağ yayını (döngüden çağrılır, saniyede ~20)
     function netTick(dt) {
       state.netAcc += dt;
@@ -4245,11 +4262,13 @@
       } else if (state.mode === 'host') {
         const al = getAlivePlayers();
         state.lockedCount = al.filter(p => p.locked).length; state.totalCount = al.length;
+        const hurry = al.length > 0 && state.lockedCount === al.length;
+        if (hurry) hurryTimer();
         updateHud();
         hostConns.forEach((c, id) => {
           const viewer = state.players.find(p => p.id === id);
           sendTo(c, {
-            type: 'STATE_SYNC', lockedCount: state.lockedCount, totalCount: al.length,
+            type: 'STATE_SYNC', lockedCount: state.lockedCount, totalCount: al.length, hurry,
             players: state.players.map(p => viewer && canSee(viewer, p) // Konumlar yalnızca görmesi gerekene gider
               ? { id: p.id, alive: p.alive, upgrade: p.upgrade, locked: p.locked, x: p.x, z: p.z, angle: p.angle, jc: p.jc || 0, wc: p.wc || 0 }
               : { id: p.id, alive: p.alive, upgrade: p.upgrade, locked: p.locked })
