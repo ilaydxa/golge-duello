@@ -838,7 +838,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v23-';
+    const PEER_PREFIX = 'golge-duello-3d-v24-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3616,7 +3616,7 @@
       flas: { t: '📸 Flaş', d: 'Flaş patlayınca herkes bir an görünür!' },
       ters_ekran: { t: '🙃 Baş Aşağı', d: 'Ekran ters döndü. Tuşlar ekrana göre!' },
       fuze: { t: '🚀 Füze Yağmuru', d: 'Herkeste Füze var!', no: 1 },
-      pinpon: { t: '🏓 Pinpon', d: 'Mermiler 2 ya da 3 kez seker', no: 1 },
+      pinpon: { t: '🏓 Pinpon', d: 'Mermiler 2 kez seker', no: 1 },
       cift: { t: '↔️ Çift Namlu', d: 'Bir önüne, bir arkana ateş edersin', no: 1 },
       catal: { t: '🔱 Çatal Mermi', d: 'Pompalı gibi: üç mermi birden', no: 1 },
       sarhos: { t: '🥴 Sarhoş Nişan', d: 'Nişanın sallanıyor, doğru anda kilitle!' },
@@ -4876,6 +4876,19 @@
       if (on) ui.hint.classList.add('hidden');
     }
 
+    // Mermiler ilk kez görününce ekran kartı onları hazırlarken oyun donuyordu: hazırlık tur başında, minik gizli bir çizimle yapılır
+    let warmKey = '', warmRT = null;
+    function warmShots() {
+      const al = getAlivePlayers(); al.forEach(p => barrels(p).forEach((_, k) => bulletAt(p.slot, k)));
+      const all = bullets.filter(Boolean), key = all.length + al.map(p => p.slot + charOf(p.id)).join(); if (key === warmKey) return; warmKey = key;
+      al.forEach(p => armBullet(bulletAt(p.slot, 0), p.id, false)); // karakterin kendi mermi şekli de hazır olsun
+      burst(0, -30, 0, 0xffffff, 1, 0.1);
+      if (!warmRT) { warmRT = new THREE.WebGLRenderTarget(16, 16); warmRT.texture.encoding = renderer.outputEncoding; }
+      const back = [], show = (o, v) => { back.push([o, 'visible', o.visible], [o, 'frustumCulled', o.frustumCulled]); o.visible = v; o.frustumCulled = false; };
+      all.forEach(b => b.traverse(o => show(o, true)));
+      const old = renderer.getRenderTarget();
+      try { renderer.setRenderTarget(warmRT); renderer.render(scene, camera); } finally { renderer.setRenderTarget(old); back.forEach(q => { q[0][q[1]] = q[2]; }); }
+    }
     function beginRound(roundId, shrinkIdx, isShrink, customBanner = '', customSub = '', orbData = [], obsList = [], themeIdx = 0, shapeId = 'kare', fun = null) {
       setFun(fun);
       state.roundId = roundId;
@@ -4927,6 +4940,7 @@
       ui.hud.classList.remove('hidden'); ui.hint.classList.remove('hidden');
       updateHud(); updateLockChip(); updateSpecBar();
 
+      warmShots();
       const ups = state.orbs.filter(o => !o.taken).map(o => UPGRADES.find(u => u.id === o.upgradeId)).filter(Boolean);
       showOrbs();
       // Eğlence turu: süre başlamadan önce kuralı anlatan kart çıkar, o sırada kimse hareket edemez
@@ -5143,13 +5157,18 @@
 
     // Mıknatıs: mermi kısa adımlarla ilerler, önündeki yakın rakibe doğru hafifçe döner
     function magnetShot(sh, ang, speed, pad, half) {
-      const foes = getAlivePlayers().filter(p => !isAlly(sh, p)), path = [], ST = 0.4; let x = sh.x, z = sh.z, a = ang, T = 0, hit = null;
+      const foes = getAlivePlayers().filter(p => !isAlly(sh, p)), path = [], ST = 0.4, r3 = v => Math.round(v * 1000) / 1000; let x = sh.x, z = sh.z, a = ang, T = 0, hit = null, lock = null, done = false;
       for (let i = 0; i < 90; i++) {
-        const n = foes.map(p => ({ d: Math.hypot(p.x - x, p.z - z), q: Math.atan2(p.x - x, p.z - z) - a })).map(o => (o.q = Math.atan2(Math.sin(o.q), Math.cos(o.q)), o)).filter(o => o.d < 4.6 && Math.abs(o.q) < 1.35).sort((u, v) => u.d - v.d)[0];
-        if (n) a += clamp(n.q, -0.2 * ST, 0.2 * ST);
+        // Tek hedefe kilitlenir: iki kişi arasında sağa sola titremez, hedefi geçince düz gider
+        const turn = p => { const q = Math.atan2(p.x - x, p.z - z) - a; return Math.atan2(Math.sin(q), Math.cos(q)); };
+        if (!lock && !done) lock = foes.filter(p => Math.hypot(p.x - x, p.z - z) < 4.6 && Math.abs(turn(p)) < 1.35).sort((u, v) => Math.hypot(u.x - x, u.z - z) - Math.hypot(v.x - x, v.z - z))[0] || null;
+        if (lock) { const q = turn(lock); if (Math.abs(q) > 1.45) { lock = null; done = true; } else a += clamp(q, -0.2 * ST, 0.2 * ST); }
         let L = rayArena(x, z, a, half, arenaTgt).t, end = L <= ST; L = Math.min(L, ST);
         foes.forEach(p => { const h = rayCircleThick(x, z, a, p.x, p.z, hitR(p), pad); if (h !== null && h <= L) { L = h; hit = p.id; end = true; } });
-        const ex = x + Math.sin(a) * L, ez = z + Math.cos(a) * L; path.push({ sx: x, sz: z, ex, ez, angle: a, tStart: T, dur: L / speed }); T += L / speed; x = ex; z = ez;
+        const ex = x + Math.sin(a) * L, ez = z + Math.cos(a) * L; const w = path[path.length - 1];
+        if (w && Math.abs(w.angle - a) < 0.002) { w.ex = r3(ex); w.ez = r3(ez); w.dur += L / speed; } // düz giden parçalar birleşir, paket küçük kalır
+        else path.push({ sx: r3(x), sz: r3(z), ex: r3(ex), ez: r3(ez), angle: a, tStart: T, dur: L / speed });
+        T += L / speed; x = ex; z = ez;
         if (end) break;
       }
       return { shooterId: sh.id, slot: sh.slot, k: 0, sx: sh.x, sz: sh.z, angle: ang, ex: x, ez: z, dur: T, path, curve: true, hitTargetId: hit, blastVictims: [], hasBlast: false, pierced: [], hasPierce: false, hasSpeed: false, hasBig: false };
@@ -5201,7 +5220,7 @@
         let totalDur = bestT / speed;
         let endX = path[0].ex, endZ = path[0].ez;
 
-        let left = funIs('pinpon') ? (Math.random() < 0.5 ? 2 : 3) : hasBounce ? 1 : 0, wc = w1, ac = ang;
+        let left = funIs('pinpon') ? 2 : hasBounce ? 1 : 0, wc = w1, ac = ang;
         while (!hitTargetId && left-- > 0 && wc.t > 0.05) {
           const dx1 = Math.sin(ac), dz1 = Math.cos(ac);
           const dot = dx1 * wc.nx + dz1 * wc.nz;
@@ -6397,9 +6416,11 @@
 
         // Yakın atış: mermi kamera yetişemeden çarpar. Dalıp çıkmak yerine ikiliye hafifçe yaklaşılır, mermi de en az 0,6 sn görünür
         const slow = state.fastMode ? 0.3 : 0.18;
-        state.nearCam = state.killcam && minHitDur / slow < NEAR_SHOT;
+        // Kıvrılan mermide kamera merminin arkasına takılmaz (her dönüşte savrulur), sahaya sakin bir açıdan yaklaşır
+        const curved = state.killcam && hitShots[0].curve;
+        state.nearCam = state.killcam && (curved || minHitDur / slow < NEAR_SHOT);
         if (state.hitstop > 0) state.hitstop -= dt;
-        else state.shotElapsed += dt * ((state.killcam && !state.impactDone) ? (state.nearCam ? Math.min(slow, Math.max(0.005, minHitDur / 0.6)) : slow) : 1.0);
+        else state.shotElapsed += dt * ((state.killcam && !state.impactDone) ? (state.nearCam ? clamp(minHitDur / 0.6, 0.005, curved ? Math.max(slow, minHitDur / 1.3) : slow) : slow) : 1.0);
 
         shots.forEach(s => {
           const b = bulletAt(s.slot, num(s.k));
