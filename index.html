@@ -632,7 +632,7 @@
           <button class="fun-toggle seg-btn rounded-lg px-2.5 py-0.5 text-[10px] font-extrabold">Kapalı</button>
         </div>
         <div class="scare-row hidden flex items-center justify-between">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Korku Turu</span>
+          <div class="pr-2"><div class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Flaşlı efektler</div><div class="text-[10px] font-semibold leading-tight text-[#6e6052]">Işığa duyarlı epilepsisi olan varsa kapatın.</div></div>
           <button class="scare-toggle seg-btn rounded-lg px-2.5 py-0.5 text-[10px] font-extrabold">Açık</button>
         </div>
         <div class="flex flex-col gap-2 pt-0.5">
@@ -761,7 +761,7 @@
           <button class="fun-toggle seg-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold">Kapalı</button>
         </div>
         <div class="scare-row hidden flex items-center justify-between">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Korku Turu</span>
+          <div class="pr-2"><div class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Flaşlı efektler</div><div class="text-[10px] font-semibold leading-tight text-[#6e6052]">Işığa duyarlı epilepsisi olan varsa kapatın.</div></div>
           <button class="scare-toggle seg-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold">Açık</button>
         </div>
         </div>
@@ -838,7 +838,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v20-';
+    const PEER_PREFIX = 'golge-duello-3d-v21-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3336,7 +3336,7 @@
       winScore: 3,
       teamSize: 0, // 0: herkes tek, 4: takımlı (takım başına en fazla 4 kişi)
       fastMode: false,
-      funScare: true, // Korku Turu çıksın mı (oda sahibi seçer)
+      funScare: true, // flaşlı efektler: kapalıyken Korku, Flaş ve Disko turu gelmez, bomba kenarı yanıp sönmez
       funMode: false, // eğlence modu: her tur rastgele bir garip kural
       fun: null,      // o turun kuralı { id, ... }
       roundId: 1,
@@ -3483,7 +3483,8 @@
     const _projV = new THREE.Vector3();
     function syncNameTags() {
       const me = getMe();
-      const showTags = (state.phase === 'REVEAL' || state.phase === 'FIRE' || ((state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW') && Boolean(me && (!me.alive || teamOn() || bossOn() || funIs('patates')))));
+      const dance = danceOn();
+      const showTags = (dance || state.phase === 'REVEAL' || state.phase === 'FIRE' || ((state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW') && Boolean(me && (!me.alive || teamOn() || bossOn() || funIs('patates')))));
       if (!showTags) {
         nameTagEls.forEach(el => { el.style.display = 'none'; });
         return;
@@ -3492,7 +3493,7 @@
       for (let i = 0; i < state.players.length; i++) {
         const p = state.players[i];
         const hiding = state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW';
-        if (!p.alive || (hiding && me && (!canSee(me, p) || (me.alive && p.id === me.id)))) {
+        if (!p.alive || (hiding && !dance && me && (!canSee(me, p) || (me.alive && p.id === me.id)))) {
           const old = nameTagEls.get(p.id);
           if (old) old.style.display = 'none';
           continue;
@@ -3514,7 +3515,8 @@
           el.style.borderColor = col.css;
         }
         const spectate = state.phase === 'STEALTH' && p.rx !== undefined;
-        _projV.set(spectate ? p.rx : p.x, 2.25 * Math.max(1, sizeOf(p)) * (funIs('koca') ? 1.35 : 1) + (isBoss(p) || (funIs('patates') && state.fun.bomb === p.id) ? 0.8 : 0), spectate ? p.rz : p.z).project(camera);
+        const at = dance && activeFigs.get(p.id);
+        _projV.set(at ? at.root.position.x : spectate ? p.rx : p.x, 2.25 * Math.max(1, sizeOf(p)) * (funIs('koca') ? 1.35 : 1) + (isBoss(p) || (funIs('patates') && state.fun.bomb === p.id) ? 0.8 : 0), at ? at.root.position.z : spectate ? p.rz : p.z).project(camera);
         if (_projV.z < -1 || _projV.z > 1) {
           el.style.display = 'none';
         } else {
@@ -3624,9 +3626,11 @@
       miknatis: { t: '🧲 Mıknatıs', d: 'Mermiler yakınından geçtiği kişiye kıvrılır', no: 1 },
       dilek: { t: '🌠 Son Dilek', d: 'Vurulan, düşerken rastgele iki mermi atar!', no: 1 },
       deprem: { t: '🌋 Deprem', d: 'Ateşten önce duvarlar yer değiştirecek!', max: 4 },
+      disko: { t: '🕺 Disko', d: 'Önce dans, sonra saklan! Mermi yerine lazer var' },
       korku: { t: 'Sürpriz!', d: '' },
       boss: { t: '👑 BOSS GELDİ!', d: '', no: 1 }
     };
+    const FLASHY = ['korku', 'flas', 'disko']; // "Flaşlı efektler" kapalıyken gelmez
     const REVEAL_EVENT = ['yer', 'deprem'];
     const funId = () => state.fun ? state.fun.id : '';
     const funIs = id => funId() === id;
@@ -3657,7 +3661,7 @@
         const c = seats.filter(p => p.id !== lastBoss), b = c[Math.floor(R() * c.length)], hp = seats.length >= 7 ? 4 : seats.length >= 5 ? 3 : 2;
         lastBoss = b.id; return { id: 'boss', boss: b.id, hp, max: hp, first: true };
       }
-      const ok = k => k !== lastFun && (k !== 'korku' || state.funScare) && (FUN[k].max === undefined || stage <= FUN[k].max);
+      const ok = k => k !== lastFun && (state.funScare || !FLASHY.includes(k)) && (FUN[k].max === undefined || stage <= FUN[k].max);
       let i = funBag.findIndex(ok);
       if (i < 0) { // torba: hepsi bir kez çıkmadan aynısı gelmez
         const all = Object.keys(FUN).filter(k => k !== 'boss' && !funBag.includes(k)); for (let n = all.length - 1; n > 0; n--) { const j = Math.floor(R() * (n + 1)); [all[n], all[j]] = [all[j], all[n]]; }
@@ -3666,7 +3670,7 @@
       const id = lastFun = funBag.splice(i, 1)[0], f = { id };
       if (id === 'ruzgar') { let a = R() * 6.283; f.a = [0, 1, 2].map(() => (a += 1.5 + R() * 3.2)); }
       if (id === 'flas') f.f = [0.28 + R() * 0.17, 0.6 + R() * 0.25];
-      if (id === 'patates') { const al = getAlivePlayers(); f.bomb = al[Math.floor(R() * al.length)].id; f.t = 0.8 + R() * 0.6; }
+      if (id === 'patates') { const al = getAlivePlayers(); f.bomb = al[Math.floor(R() * al.length)].id; f.t = 0.8 + R() * 0.6; f.calm = !state.funScare; }
       return f;
     }
     function setFun(f) {
@@ -3769,7 +3773,7 @@
     }
     // Her karede: karanlık maske, baş aşağı kamera, taç, bomba, rüzgâr
     function funFrame(dt) {
-      updateFunChip(); stepScare(dt);
+      updateFunChip(); stepScare(dt); stepDisco(dt);
       const ph = state.phase, hide = ph === 'ORB_PREVIEW' || ph === 'STEALTH' || ph === 'STEALTH_WAIT', me = getMe();
       const dark = funIs('karanlik') && hide && me && me.alive;
       darkK = dark ? 1 : Math.max(0, darkK - dt * 2.6);
@@ -3786,7 +3790,7 @@
       if (live) { // atış hızlandıkça patlama yaklaşır; saniyede en çok 3 kez yanıp söner
         const was = Math.floor(bombPh); bombPh += dt * lerp(0.8, 3, Math.pow(clamp(stealthPassed() / getTiming().stealth, 0, 1), 1.4));
         const mine = state.fun.bomb === state.myId; if (Math.floor(bombPh) !== was) sfx.tick(mine);
-        bombEdge.style.opacity = mine ? 0.18 + 0.72 * (0.5 + 0.5 * Math.cos(bombPh * 6.283)) : 0; bombOn = true;
+        bombEdge.style.opacity = !mine ? 0 : state.fun.calm || calmEyes ? 0.6 : 0.18 + 0.72 * (0.5 + 0.5 * Math.cos(bombPh * 6.283)); bombOn = true;
       } else if (bombOn) { bombOn = false; bombPh = 0; bombEdge.style.opacity = 0; document.getElementById('hudTimer').style.color = ''; if (ph !== 'BOOM') document.getElementById('hudTimer').textContent = ''; }
       const want = funIs('ters_ekran') && (hide || ph === 'REVEAL') ? Math.PI : 0;
       roll += clamp(want - roll, -dt * 5, dt * 5);
@@ -3804,12 +3808,113 @@
         particles.push({ mesh: m, vx: sx * 13, vy: 0.3, vz: sz * 13, life: 1.3, max: 1.3, g: 0.2, flat: true, spin: 0.6 });
       }
     }
+    /* Disko: renkli kareler zeminin üstüne serilir, renkler yumuşak geçer (çakmaz), toplar duvarların dışında döner */
+    const DISCO_BEAT = 60 / 130; // müziğin temposu
+    const litData = new Uint8Array(32 * 32 * 4), litTex = new THREE.DataTexture(litData, 32, 32, THREE.RGBAFormat); // kare başına parlaklık
+    const discoMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms: { t: { value: 0 }, k: { value: 0 }, b: { value: 0 }, st: { value: litTex } },
+      vertexShader: 'varying vec2 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xz; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: `varying vec2 w; uniform float t, k, b; uniform sampler2D st;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+        vec3 hue(float a){ return clamp(abs(fract(a + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+        void main(){
+          vec2 g = w / 1.25, c = floor(g), q = abs(fract(g) - 0.5);
+          float r = h(c), edge = smoothstep(0.49, 0.45, max(q.x, q.y)), glow = 0.45 + 0.55 * (0.5 + 0.5 * sin(t * 1.5 + r * 6.283));
+          vec3 col = mix(vec3(0.75), hue(r + t * 0.05), 0.72) * (0.2 + 0.42 * glow + 0.06 * b) * (0.8 + 0.35 * (1.0 - 2.0 * max(q.x, q.y)));
+          float s = 0.0; for (int i = 0; i < 5; i++) { float a = float(i) * 1.257 + t * 0.35; s += smoothstep(0.75, 0.25, length(w - vec2(sin(a), cos(a * 1.3)) * (2.2 + float(i) * 0.9))); }
+          float lit = texture2D(st, (c + 16.5) / 32.0).r;
+          col = mix(col, hue(r + t * 0.05) * 0.75 + 0.42, lit);
+          gl_FragColor = vec4(col * edge + vec3(0.02, 0.02, 0.05) + s * 0.16, k * mix(0.86, 1.0, lit));
+        }` });
+    const discoFloor = new THREE.Mesh(activeFloor.geometry, discoMat); discoFloor.visible = false; scene.add(discoFloor);
+    const discoBalls = [-1, 1].map(side => {
+      const g = new THREE.SphereGeometry(0.85, 22, 14).toNonIndexed(), n = g.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i += 3) { const f = Math.floor(i / 6), v = 0.45 + 0.55 * Math.abs(Math.sin(f * 12.9898) * 43758.5 % 1), q = new THREE.Color().setHSL(Math.abs(Math.sin(f * 7.1) * 951.3 % 1), 0.6, 0.04 + v * v * 0.3); for (let j = 0; j < 3; j++) c.set([q.r, q.g, q.b], (i + j) * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.35, metalness: 0.1, emissive: 0x0c0c14 }));
+      m.userData.side = side; m.castShadow = true; m.visible = false; scene.add(m); return m;
+    });
+    let discoK = 0, discoT = 0;
+    const discoOn = () => funIs('disko') && playPhase();
+    // Müzik: 96 vuruşluk bölüm dikişsiz başa sarar, tur bitince kısılarak susar
+    let discoRaw = null, discoBuf = null, discoAsked = false, discoSrc = null;
+    function loadDisco() {
+      if (discoAsked) return; discoAsked = true;
+      fetch('disko/muzik.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => { discoRaw = b; }).catch(() => { discoAsked = false; });
+    }
+    function stepMusic(on) {
+      const c = sfx.ctx; if (!c) return;
+      if (discoRaw && state.funMode) { const raw = discoRaw; discoRaw = null; c.decodeAudioData(raw).then(b => { discoBuf = b; }).catch(() => {}); }
+      if (on && !discoSrc && discoBuf) {
+        const n = c.createBufferSource(), g = c.createGain(); n.buffer = discoBuf; n.loop = true; n.loopStart = DISCO_AT; n.loopEnd = DISCO_AT + 96 * DISCO_BEAT;
+        g.gain.value = 0; n.connect(g).connect(c.destination); n.start(0, DISCO_AT); discoSrc = { n, g };
+        discoT = Math.round(discoT / DISCO_BEAT) * DISCO_BEAT; // dans ve zemin vuruşa otursun
+      }
+      if (!discoSrc) return;
+      if (!on) { discoSrc.g.gain.setTargetAtTime(0, c.currentTime, 0.18); discoSrc.n.stop(c.currentTime + 1); discoSrc = null; return; }
+      discoSrc.g.gain.setTargetAtTime(sfx.muted ? 0 : DISCO_VOL, c.currentTime, 0.12);
+    }
+    const DISCO_AT = 0.33, DISCO_VOL = 0.13;
+    // Saklanmadan önceki dans: herkes ortada halka olur, vuruşlarda zıplar, sonra merkeze döner (gerçek yerler hiç değişmez)
+    const danceOn = () => funIs('disko') && state.phase === 'ORB_PREVIEW' && state.timer > state.orbTime && state.timer <= state.orbTime + state.danceTime;
+    let danceBeat = -1;
+    function stepDance(dt, t) {
+      const al = getAlivePlayers(), left = state.timer - state.orbTime, k = sstep(0, 0.8, Math.min(left, state.danceTime - left)), R = Math.min(state.arenaSize * 0.27, 3.2);
+      const n = Math.floor(discoT / DISCO_BEAT), hit = n !== danceBeat; danceBeat = n;
+      al.forEach((p, i) => {
+        const f = activeFigs.get(p.id); if (!f) return;
+        const a = i / al.length * Math.PI * 2; let q = resolveObstacleCollision(Math.sin(a) * R, Math.cos(a) * R, PLAYER_RADIUS); q = keepInside(q.x, q.z, state.arenaSize, arenaCur);
+        const face = Math.sin(discoT * 0.9 + i * 1.7) * 0.9, turn = Math.atan2(Math.sin(face - p.angle), Math.cos(face - p.angle));
+        f.root.visible = true;
+        if (hit && left > 0.9 && (n + i) % 2 === 0) figJump(f);
+        animFig(f, { ...p, x: lerp(p.x, q.x, k), z: lerp(p.z, q.z, k), angle: p.angle + turn * k, jc: undefined, wc: undefined }, false, dt, t);
+      });
+    }
+    function stepDisco(dt) {
+      const on = discoOn(); stepMusic(on);
+      discoK = clamp(discoK + (on ? dt * 1.8 : -dt * 2.5), 0, 1);
+      discoFloor.visible = discoK > 0; discoBalls.forEach(m => { m.visible = discoK > 0; });
+      if (!discoK) { discoT = 0; laserFade = 0; lasers.forEach(g => { g.visible = false; }); discoLit.clear(); return; }
+      discoT += dt; const f = (discoT / DISCO_BEAT) % 1;
+      discoFloor.geometry = activeFloor.geometry; discoFloor.position.copy(activeFloor.position); discoFloor.quaternion.copy(activeFloor.quaternion); discoFloor.scale.copy(activeFloor.scale);
+      discoMat.uniforms.t.value = discoT * (calmEyes ? 0.25 : 1); discoMat.uniforms.k.value = discoK; discoMat.uniforms.b.value = calmEyes ? 0 : (1 - f) * (1 - f);
+      discoBalls.forEach(m => { m.position.set(m.userData.side * (state.arenaSize / 2 + 1.9), 2.4 + Math.sin(discoT * 1.2) * 0.12, -state.arenaSize * 0.18); m.rotation.y = discoT * 0.9 * m.userData.side; m.scale.setScalar(discoK); });
+      // Basılan kare parlar, arkadan yavaşça söner. Yalnızca bu ekranda görünen karakterler yakar: saklanan rakip ele verilmez.
+      discoLit.forEach((v, key) => { v -= dt * 1.1; if (v <= 0) discoLit.delete(key); else discoLit.set(key, v); });
+      if (on) state.players.forEach(p => { const g = activeFigs.get(p.id); if (p.alive && g && g.root.visible) discoLit.set(Math.floor(g.root.position.x / 1.25) + ',' + Math.floor(g.root.position.z / 1.25), 1); });
+      litData.fill(0); discoLit.forEach((v, key) => { const q = key.split(','), x = +q[0] + 16, z = +q[1] + 16; if (x >= 0 && x < 32 && z >= 0 && z < 32) litData[(z * 32 + x) * 4] = 255 * v * v * (3 - 2 * v); });
+      litTex.needsUpdate = true;
+      stepLasers(dt, on);
+    }
+    const discoLit = new Map(), lasers = [], laserGeo = new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+    function laserAt(i) {
+      if (lasers[i]) return lasers[i];
+      const g = new THREE.Group(), m = (o, add) => new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: o, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      g.add(m(0.45, true), m(0.95, false), m(0.9, false)); g.children.forEach((c, n) => { c.renderOrder = 5 + n; }); g.children[2].material.color.setHex(0xffffff); g.visible = false; scene.add(g); return lasers[i] = g;
+    }
+    let laserFade = 0;
+    function stepLasers(dt, on) {
+      const shots = on && state.phase === 'FIRE' && state.fireData ? state.fireData.shots : null;
+      if (!shots) { laserFade = Math.max(0, laserFade - dt * 3); lasers.forEach(g => { if (!laserFade) g.visible = false; else g.scale.x = g.scale.y = laserFade; }); return; }
+      if (!laserFade) sfx._tone(1150, 260, 0.2, 'sine', 0.05);
+      laserFade = 1; let i = 0; const el = state.shotElapsed, y = muzzleY();
+      shots.forEach(s => {
+        bulletAt(s.slot, num(s.k)).visible = false;
+        s.path.forEach(seg => {
+          const q = clamp((el - seg.tStart) / Math.max(seg.dur, 1e-4), 0, 1); if (q <= 0) return;
+          const g = laserAt(i++), hex = SLOT_COLORS[s.slot % SLOT_COLORS.length].hex, L = Math.max(0.01, Math.hypot(seg.ex - seg.sx, seg.ez - seg.sz) * q), w = s.hasBig ? 1.7 : 1;
+          g.visible = true; g.scale.set(1, 1, 1); g.position.set(seg.sx, y, seg.sz); g.rotation.y = seg.angle;
+          g.children[0].material.color.copy(linHex(hex)); g.children[1].material.color.copy(linHex(hex));
+          [0.26, 0.12, 0.028].forEach((r, n) => g.children[n].scale.set(r * w, r * w, L));
+        });
+      });
+      for (; i < lasers.length; i++) lasers[i].visible = false;
+    }
     /* Korku Turu: ateşten 2 sn önce kısa karartma, sonra görsel + ses. Flaş saniyede en çok 3 kez çakar. */
     const scareBox = document.getElementById('scareBox'), scareImg = document.getElementById('scareImg'), scareFlash = document.getElementById('scareFlash');
     const calmEyes = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let scareRaw = null, scareBuf = null, scareT = -1, scareAsked = false;
     function loadScare() {
-      if (scareAsked) return; scareAsked = true;
+      loadDisco(); if (scareAsked) return; scareAsked = true;
       new Image().src = 'korku/yuz.png';
       fetch('korku/ses.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => { scareRaw = b; }).catch(() => { scareAsked = false; });
     }
@@ -4780,7 +4885,9 @@
       if (card || ups.length) {
         state.phase = 'ORB_PREVIEW';
         const intro = card ? (state.fastMode ? 2 : 2.6) : 0;
-        state.timer = state.orbTime + intro;
+        state.danceTime = f && f.id === 'disko' ? (state.fastMode ? 10 : 15) : 0;
+        state.timer = state.orbTime + state.danceTime + intro;
+        if (state.danceTime && ups.length) { hideOrbs(); const say = state.orbBanner; state.orbBanner = () => { showOrbs(); say(); }; }
         if (!card) { state.orbBanner(); state.orbBanner = null; }
         else {
           const b = state.players.find(p => p.id === f.boss);
@@ -5960,6 +6067,10 @@
       const arm = ph === 'REVEAL' || ph === 'FIRE' || ph === 'DUEL' ? 'aim' : (ph === 'STEALTH' || ph === 'STEALTH_WAIT') ? (p.locked ? 'aim' : 'ready') : ph === 'OUTCOME' ? 'low' : 'ready';
       const jy = poseRig(fig, { arm, vic: victory, dead }, dt, t);
       b.position.set(0, jy, 0); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1);
+      if (discoK > 0 && !dead && ph !== 'FIRE' && !victory) { // dans: baktığı yön ve yeri değişmez, yalnızca gövde sallanır
+        const q = discoT / DISCO_BEAT * Math.PI, m = discoK * (p.locked ? 0.55 : 1);
+        b.position.y += Math.abs(Math.sin(q)) * 0.13 * m; b.rotation.z = Math.sin(q) * 0.2 * m; b.rotation.y = Math.sin(q * 0.5) * 0.22 * m;
+      }
       if (fig.popTimer > 0) {
         fig.popTimer = Math.max(0, fig.popTimer - dt);
         const s = 1 + Math.sin((1 - fig.popTimer / 0.45) * Math.PI) * 0.22;
@@ -6085,16 +6196,20 @@
         camera.fov = lerp(camera.fov, 38, dt * 4); camera.updateProjectionMatrix();
       } else if (state.phase === 'ORB_PREVIEW') {
         state.timer = Math.max(0, state.timer - dt);
-        const intro = state.timer > state.orbTime;
-        if (!intro && state.orbBanner) { const f = state.orbBanner; state.orbBanner = null; f(); }
-        document.getElementById('hudPhaseText').textContent = intro ? 'TUR BAŞLIYOR' : 'UPGRADE ÇIKTI';
+        const intro = state.timer > state.orbTime + state.danceTime, dance = danceOn(), waiting = intro || dance;
+        if (!waiting && state.orbBanner) { const f = state.orbBanner; state.orbBanner = null; f(); }
+        document.getElementById('hudPhaseText').textContent = dance ? 'DANS ZAMANI' : intro ? 'TUR BAŞLIYOR' : 'UPGRADE ÇIKTI';
         document.getElementById('hudPhaseText').style.color = '#c48823';
-        document.getElementById('hudTimer').textContent = state.timer.toFixed(1);
-        document.getElementById('hudTimerBar').style.width = `${clamp(intro ? (state.timer - state.orbTime) / (state.fastMode ? 2 : 2.6) : state.timer / getTiming().preview, 0, 1) * 100}%`;
+        document.getElementById('hudTimer').textContent = (dance ? state.timer - state.orbTime : intro ? state.timer - state.orbTime - state.danceTime : state.timer).toFixed(1);
+        document.getElementById('hudTimerBar').style.width = `${clamp(dance ? (state.timer - state.orbTime) / state.danceTime : intro ? (state.timer - state.orbTime - state.danceTime) / (state.fastMode ? 2 : 2.6) : state.timer / getTiming().preview, 0, 1) * 100}%`;
         document.getElementById('hudTimerBar').style.backgroundColor = '#c48823';
         const me = getMe();
         const myFig = me ? activeFigs.get(me.id) : null;
-        if (myFig && me.alive) { myFig.root.visible = true; animFig(myFig, me, false, dt, t); }
+        if (dance) stepDance(dt, t);
+        else {
+          if (state.danceTime) activeFigs.forEach((g, id) => { if (!me || id !== me.id) g.root.visible = false; });
+          if (myFig && me.alive) { myFig.root.visible = true; animFig(myFig, me, false, dt, t); }
+        }
         camPosT.copy(fittedCamPos); camLookT.copy(fittedCamTarget);
         if (state.timer <= 0) enterStealthPhase('', '', false, getAlivePlayers().length);
       } else if (state.phase === 'STEALTH' || state.phase === 'STEALTH_WAIT') {
