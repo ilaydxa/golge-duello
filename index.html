@@ -320,7 +320,34 @@
       background: rgba(32, 29, 26, 0.94);
       color: #f4eee5;
     }
-  </style>
+  
+    /* --- 2027 menü süsleri: kartın arkasında kalır, tıklamayı engellemez --- */
+    .ny { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+    .ny-wire { position: absolute; left: 0; top: 0; width: 100%; height: 58px; }
+    .ny-wire path { fill: none; stroke: #4d5a45; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+    .ny-bulb { position: absolute; width: 11px; height: 15px; margin: -1px 0 0 -5.5px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: var(--c); box-shadow: inset 2px 2px 3px rgba(255,255,255,.55), 0 0 13px 3px var(--c); animation: nyGlow 2.4s ease-in-out infinite; }
+    .ny-bulb::before { content: ''; position: absolute; left: 3px; top: -4px; width: 5px; height: 5px; border-radius: 1px; background: #4d5a45; }
+    @keyframes nyGlow { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+    .ny-hang { position: absolute; top: 0; transform-origin: 50% 0; animation: nySwing 4.6s ease-in-out infinite; }
+    .ny-hang i { display: block; width: 1.5px; margin: 0 auto; background: #a98a4e; }
+    @keyframes nySwing { 0%, 100% { transform: rotate(-2.6deg); } 50% { transform: rotate(2.6deg); } }
+    .ny-ball { position: relative; display: flex; align-items: center; justify-content: center; width: var(--s); height: var(--s); border-radius: 50%; color: #fff8ea; font-weight: 900; font-size: calc(var(--s) * .56); letter-spacing: -.04em; text-shadow: 0 2px 3px rgba(50,20,10,.4);
+      background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.75) 0 5%, rgba(255,255,255,.2) 17%, transparent 36%), radial-gradient(circle at 50% 42%, var(--c) 45%, color-mix(in srgb, var(--c) 62%, #20100a) 100%); box-shadow: 0 9px 16px rgba(46,41,36,.24); }
+    .ny-ball::before { content: ''; position: absolute; top: -6px; left: 50%; width: 26%; height: 9px; margin-left: -13%; border-radius: 3px 3px 1px 1px; background: linear-gradient(90deg, #a87b2c, #f0d28a 45%, #a87b2c); }
+    .ny-star { display: block; width: var(--s); height: var(--s); filter: drop-shadow(0 6px 8px rgba(46,41,36,.25)); }
+    .ny-left { position: absolute; left: 432px; top: 0; width: 200px; height: 100%; }
+    .ny-right { position: absolute; right: 22px; top: 0; width: 290px; height: 100%; }
+    .ny-text { position: absolute; top: 262px; left: 0; right: 0; margin: 0 auto; width: max-content; padding: 9px 18px 10px; border-radius: 16px; text-align: center; background: rgba(252,246,235,.94); border: 1px solid #e0cfae; box-shadow: 0 8px 20px rgba(46,41,36,.16); }
+    .ny-text b { display: block; font-size: 17px; font-weight: 900; color: #b8452f; letter-spacing: -.01em; }
+    .ny-text span { display: block; margin-top: 1px; font-size: 12px; font-weight: 700; color: #5e5145; font-variant-numeric: tabular-nums; }
+    body.dark-mode .ny-text { background: rgba(38,34,30,.94); border-color: #5a4a35; } body.dark-mode .ny-text b { color: #f0a58f; } body.dark-mode .ny-text span { color: #e3d8c8; }
+    .ny-fall s { position: absolute; top: -20px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(110,130,150,.45); animation: nyFall linear infinite; }
+    .ny-fall s.k { border-radius: 2px; box-shadow: none; }
+    @keyframes nyFall { to { transform: translate3d(var(--x), 108vh, 0) rotate(540deg); } }
+    @media (max-width: 1099px) { .ny-left { display: none; } .ny-right { right: 8px; width: 210px; } .ny-text { top: 205px; } }
+    @media (max-width: 639px) { .ny-wire { height: 40px; } .ny-right { right: 0; left: 0; width: auto; } .ny-text { top: auto; bottom: 0; display: none; } }
+    @media (prefers-reduced-motion: reduce) { .ny *, .ny { animation: none !important; } .ny-fall { display: none; } }
+</style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -489,6 +516,17 @@
   </div>
 
   <div id="lobbyOverlay" class="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:justify-start p-3 sm:p-6 pointer-events-none">
+    <!-- 2027 süsleri: 31 Aralık 2026 - 7 Ocak 2027 arası kendiliğinden görünür -->
+    <div id="ny27" class="ny hidden" aria-hidden="true">
+      <div class="ny-fall"></div>
+      <svg class="ny-wire" preserveAspectRatio="none" viewBox="0 0 100 10"><path d="M0 1 Q12.5 9 25 2 Q37.5 9 50 2 Q62.5 9 75 2 Q87.5 9 100 1" /></svg>
+      <div class="ny-bulbs"></div>
+      <div class="ny-left"></div>
+      <div class="ny-right">
+        <div class="ny-year"></div>
+        <div class="ny-text"><b id="nyTitle">Hoş geldin 2027</b><span id="nyCount"></span></div>
+      </div>
+    </div>
     <div class="glass-card rounded-3xl w-full max-w-[400px] p-5 pointer-events-auto max-h-[94vh] overflow-y-auto">
       <div class="flex items-start justify-between gap-2">
         <div>
@@ -3165,6 +3203,7 @@
       hitstop: 0,
       impactDone: false,
       killcam: false,
+      nearCam: false,
       bannerTimer: null,
       lockedCount: 0,
       totalCount: 2,
@@ -4775,6 +4814,7 @@
       b.userData.shape = b.userData.shapes[kind]; b.userData.shape.rotation.set(0, 0, 0);
     }
 
+    const NEAR_SHOT = 0.75; // sn: bundan kısa süren yakın çekim göz yorar
     function beginFirePhase() {
       state.phase = 'FIRE'; state.shotElapsed = 0; state.hitstop = 0; state.impactDone = false;
       const hitCount = (state.fireData?.shots || []).filter(s => s.hitTargetId).length;
@@ -5545,8 +5585,8 @@
           if (!inRoom) animPreview(previewFig, dt, t, Math.sin(t * 0.5) * 0.55);
         }
         const wide = window.innerWidth >= 640;
-        camPosT.set(wide ? -0.9 : 0, wide ? 1.9 : 2.2, wide ? 5.4 : 6.4);
-        camLookT.set(wide ? -0.9 : 0, wide ? 0.95 : 0.2, 0);
+        camPosT.set(wide ? -0.9 : 0, wide ? 1.9 : 1.8, wide ? 5.4 : 11);
+        camLookT.set(wide ? -0.9 : 0, wide ? 0.95 : -1.8, 0); // telefonda karakter, kartın üstünde kalan boşluğa sığar
         camera.fov = lerp(camera.fov, 38, dt * 4); camera.updateProjectionMatrix();
       } else if (state.phase === 'ORB_PREVIEW') {
         state.timer = Math.max(0, state.timer - dt);
@@ -5662,8 +5702,11 @@
         const minHitDur = hitShots.length ? Math.min(...hitShots.map(s => s.hasPierce && s.pierced.length ? s.pierced[s.pierced.length - 1].time : s.dur)) : Infinity;
         const endT = state.killcam ? minHitDur : Math.max(...shots.map(s => s.dur));
 
+        // Yakın atış: mermi kamera yetişemeden çarpar. Dalıp çıkmak yerine ikiliye hafifçe yaklaşılır, mermi de en az 0,6 sn görünür
+        const slow = state.fastMode ? 0.3 : 0.18;
+        state.nearCam = state.killcam && minHitDur / slow < NEAR_SHOT;
         if (state.hitstop > 0) state.hitstop -= dt;
-        else state.shotElapsed += dt * ((state.killcam && !state.impactDone) ? (state.fastMode ? 0.3 : 0.18) : 1.0);
+        else state.shotElapsed += dt * ((state.killcam && !state.impactDone) ? (state.nearCam ? Math.min(slow, Math.max(0.005, minHitDur / 0.6)) : slow) : 1.0);
 
         shots.forEach(s => {
           const b = bullets[s.slot % SLOT_COLORS.length];
@@ -5694,7 +5737,11 @@
         });
 
         // Orijinal mermi yakın çekim kamerası (Killcam)
-        if (state.killcam && !state.impactDone && hitShots.length) {
+        if (state.nearCam) {
+          const w = hitShots[0], mx = (w.sx + w.ex) / 2, mz = (w.sz + w.ez) / 2;
+          camLookT.set(lerp(fittedCamTarget.x, mx, 0.85), fittedCamTarget.y, lerp(fittedCamTarget.z, mz, 0.85));
+          camPosT.copy(fittedCamPos).sub(fittedCamTarget).multiplyScalar(0.6).add(camLookT);
+        } else if (state.killcam && !state.impactDone && hitShots.length) {
           const w = hitShots[0];
           let seg = w.path[0];
           for (let i = 0; i < w.path.length; i++) {
@@ -5790,7 +5837,7 @@
         camLookT.set(wp.x + Math.cos(ga + wp.angle) * off, wide ? 1.0 : -0.9, wp.z - Math.sin(ga + wp.angle) * off);
       }
 
-      const spd = (state.phase === 'FIRE' && state.killcam && !state.impactDone) ? 10 : 5.5;
+      const spd = state.nearCam && (state.phase === 'FIRE' || state.phase === 'OUTCOME') ? 2.8 : (state.phase === 'FIRE' && state.killcam && !state.impactDone) ? 10 : 5.5;
       camera.position.lerp(camPosT, Math.min(1, dt * spd));
       camLookCur.lerp(camLookT, Math.min(1, dt * spd));
       camera.lookAt(camLookCur);
@@ -6058,5 +6105,36 @@
     });
     window.addEventListener('pagehide', cleanupNet);
   </script>
+<script>
+  // 2027 menü süsleri: oyundan bağımsızdır, süresi dolunca hiç çalışmaz
+  (() => {
+    const now = () => new Date(), box = document.getElementById('ny27'), NEW = new Date(2027, 0, 1);
+    if (now() < new Date(2026, 11, 31) || now() >= new Date(2027, 0, 8)) { box.remove(); return; }
+    const C = ['#c4513a', '#e0a93e', '#5f8a56', '#5b8fb5', '#b06a86'], $ = q => box.querySelector(q), small = innerWidth < 640, mid = innerWidth < 1100;
+    // Ampuller telin eğrisi üstünde durur
+    const H = small ? 40 : 58, N = small ? 12 : 28; let h = '';
+    for (let i = 0; i < N; i++) {
+      const x = (i + 0.5) / N * 100, u = (x % 25) / 25, k = Math.floor(x / 25), a = k === 0 ? 1 : 2, b = k === 3 ? 1 : 2;
+      const y = (1 - u) * (1 - u) * a + 2 * u * (1 - u) * 9 + u * u * b;
+      h += '<span class="ny-bulb" style="left:' + x + '%;top:' + (y / 10 * H + 3) + 'px;--c:' + C[i % 5] + ';animation-delay:' + (-i * 0.37) + 's"></span>';
+    }
+    $('.ny-bulbs').innerHTML = h;
+    const hang = (left, len, body, d) => '<div class="ny-hang" style="left:' + left + 'px;animation-delay:' + d + 's"><i style="height:' + len + 'px"></i>' + body + '</div>';
+    const ball = (sz, c, t) => '<div class="ny-ball" style="--s:' + sz + 'px;--c:' + c + '">' + (t || '') + '</div>';
+    const star = (sz, c) => '<svg class="ny-star" style="--s:' + sz + 'px" viewBox="0 0 24 24"><path fill="' + c + '" stroke="#fff3d0" stroke-width=".8" stroke-linejoin="round" d="M12 1.8l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.4l-6.4 3.7 1.6-7.1L1.8 9.2 9 8.4z"/></svg>';
+    const S = small ? 38 : mid ? 46 : 66, G = small ? 45 : mid ? 53 : 74, L = small ? [44, 66, 82, 62] : mid ? [92, 122, 104, 132] : [112, 156, 126, 170];
+    $('.ny-year').innerHTML = '2027'.split('').map((t, i) => hang(small ? [8, 50, innerWidth - 88, innerWidth - 46][i] : i * G, L[i], ball(S, [C[0], C[2], C[1], C[3]][i], t), -i * 0.9)).join('');
+    $('.ny-left').innerHTML = hang(8, 96, star(44, '#e8b84c'), -0.4) + hang(66, 168, ball(48, C[0]), -1.6) + hang(128, 110, ball(36, C[2]), -2.7) + hang(176, 62, star(30, '#e8b84c'), -3.4);
+    const fall = (n, conf) => { let q = ''; for (let i = 0; i < n; i++) { const k = conf || i % 3 === 0, z = 4 + Math.random() * 5; q += '<s class="' + (k ? 'k' : '') + '" style="left:' + Math.random() * 100 + '%;width:' + z + 'px;height:' + (k ? z * 1.7 : z) + 'px;' + (k ? 'background:' + C[i % 5] + ';' : '') + '--x:' + (Math.random() * 120 - 60) + 'px;animation-duration:' + (conf ? 4 + Math.random() * 4 : 9 + Math.random() * 9) + 's;animation-delay:' + (conf ? 0 : -Math.random() * 18) + 's"></s>'; } return q; };
+    const F = $('.ny-fall'); F.innerHTML = fall(small ? 18 : 42);
+    let party = now() >= NEW;
+    const tick = () => {
+      const d = NEW - now(), T = document.getElementById('nyTitle'), K = document.getElementById('nyCount');
+      if (d > 0) { const z = Math.ceil(d / 1000), p = v => String(v).padStart(2, '0'); K.textContent = 'Yeni yıla ' + p(Math.floor(z / 3600)) + ':' + p(Math.floor(z / 60) % 60) + ':' + p(z % 60); }
+      else { T.textContent = 'Mutlu yıllar!'; K.textContent = '2027 hepimize iyi gelsin'; if (!party) { party = true; F.innerHTML += fall(70, true); } }
+    };
+    box.classList.remove('hidden'); tick(); setInterval(tick, 1000);
+  })();
+</script>
 </body>
 </html>
