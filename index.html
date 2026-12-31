@@ -266,6 +266,16 @@
       animation: reactFloat 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
+    .award-row { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto; column-gap: 6px; align-items: center; text-align: left; padding: 2.5px 0; font-size: 11px; line-height: 1.3; }
+    .award-row .award-lb { font-weight: 600; color: #6e6052; }
+    .award-row .award-nm { text-align: right; font-weight: 800; color: #2e2924; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .award-row .award-ic { font-size: 13px; }
+    .award-row .award-n { font-weight: 700; color: #6e6052; }
+    body.dark-mode .award-row .award-lb { color: #b9aa95; }
+    body.dark-mode .award-row .award-nm { color: #f3ebdc; }
+    body.dark-mode .award-row .award-n { color: #b9aa95; }
+    #podiumList:has(> :nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    #podiumList:has(> :nth-child(5)) > * { margin: 0; padding: 5px 8px; min-width: 0; }
     .glass-card { scrollbar-width: thin; scrollbar-color: #cbbba2 transparent; }
     /* Telefon: süre üstte tek satır, skor kartları altında iki sütun */
     @media (max-width: 639px) {
@@ -731,20 +741,24 @@
   </div>
 
   <div id="gameOverOverlay" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center sm:justify-end p-4 sm:pr-24 bg-[#2e2924]/10">
-    <div class="glass-card rounded-3xl w-full max-w-sm p-6 text-center">
+    <div class="glass-card rounded-3xl w-full max-w-sm p-5 text-center overflow-y-auto" style="max-height:calc(100dvh - 2rem)">
       <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7a6957]">MAÇ BİTTİ</div>
       <h2 id="winnerTitle" class="text-2xl sm:text-3xl font-extrabold text-[#c45742] mt-1">KAZANDIN!</h2>
       <div id="winnerSub" class="text-xs font-semibold text-[#6e6052] mt-0.5"></div>
-      <div id="podiumList" class="mt-4 space-y-1.5 text-left"></div>
+      <div id="podiumList" class="mt-3 space-y-1.5 text-left"></div>
+      <div id="awardBox" class="hidden mt-2.5 rounded-xl bg-white/85 border border-[#d8cbb4] px-3 py-2">
+        <div class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Maçın enleri</div>
+        <div id="awardList" class="mt-1"></div>
+      </div>
       <div class="mt-3 rounded-xl border border-dashed border-[#d8cbb4] px-3 py-2">
         <div class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">🌙 Bu gece kazanılan maçlar</div>
         <div id="nightScore" class="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1"></div>
       </div>
-      <div id="rematchMsg" class="text-[11px] font-semibold text-[#6e6052] mt-2 min-h-[16px]"></div>
-      <div class="mt-3 flex flex-col gap-2">
+      <div id="rematchMsg" class="text-[11px] font-semibold text-[#6e6052] mt-1.5"></div>
+      <div class="mt-3 flex flex-wrap gap-2">
         <button id="btnRematch" class="btn-terra w-full rounded-xl py-2.5 text-sm font-extrabold">Tekrar Oyna</button>
-        <button id="btnGameOverLobby" class="btn-sage w-full rounded-xl py-2.5 text-xs font-extrabold">Lobiye Dön</button>
-        <button id="btnBackToMenu" class="btn-soft w-full rounded-xl py-2.5 text-xs font-extrabold">Ana Menü</button>
+        <button id="btnGameOverLobby" class="btn-sage flex-1 rounded-xl py-2.5 text-xs font-extrabold">Lobiye Dön</button>
+        <button id="btnBackToMenu" class="btn-soft flex-1 rounded-xl py-2.5 text-xs font-extrabold">Ana Menü</button>
       </div>
     </div>
   </div>
@@ -1565,16 +1579,23 @@
     const embers = new THREE.Points(embGeo, embMat); embers.frustumCulled = false; scene.add(embers);
     const embData = Array.from({ length: EMB_N }, (_, i) => ({ c: i % 4, l: Math.random(), p: Math.random() * 9, v: 0.22 + Math.random() * 0.25 }));
 
-    // Gece: çizgi yağmur, zeminde halkalanan damlalar
-    const RAIN_N = 520;
+    // Gece: ince, hızlı ve ucu solan damlalar; yere değince minik sıçrama ve hemen sönen küçük dalga
+    const RAIN_N = 1100;
     const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_N * 6), 3));
-    const rainMat = new THREE.LineBasicMaterial({ color: 0xbfd6ea, transparent: true, opacity: 0, depthWrite: false });
+    { const c = new Float32Array(RAIN_N * 8); for (let i = 0; i < RAIN_N; i++) { const k = 0.35 + Math.random() * 0.65; c.set([1, 1, 1, k, 1, 1, 1, 0], i * 8); } rainGeo.setAttribute('color', new THREE.BufferAttribute(c, 4)); }
+    const rainMat = new THREE.LineBasicMaterial({ color: 0xc4d6e6, vertexColors: true, transparent: true, opacity: 0, depthWrite: false });
     const rainLines = new THREE.LineSegments(rainGeo, rainMat); rainLines.frustumCulled = false; scene.add(rainLines);
-    const rainData = Array.from({ length: RAIN_N }, () => ({ x: spread(36), y: Math.random() * 17, z: spread(36), v: 19 + Math.random() * 8, l: 0.45 + Math.random() * 0.45 }));
-    const RIP_N = 60;
-    const ripMat = new THREE.MeshBasicMaterial({ color: 0xd3e4f2, transparent: true, opacity: 0, depthWrite: false });
-    const ripMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.8, 1, 22), ripMat, RIP_N); ripMesh.frustumCulled = false; scene.add(ripMesh);
-    const ripData = Array.from({ length: RIP_N }, () => ({ x: spread(15), z: spread(15), l: Math.random() }));
+    const rainData = Array.from({ length: RAIN_N }, () => ({ x: spread(36), y: Math.random() * 17, z: spread(36), v: 27 + Math.random() * 9, l: 0.55 + Math.random() * 0.6 }));
+    const RIP_N = 110, ripCol = new THREE.Color();
+    const ripMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ripMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.84, 1, 20), ripMat, RIP_N); ripMesh.frustumCulled = false; scene.add(ripMesh);
+    const ripData = Array.from({ length: RIP_N }, () => ({ x: 0, z: 0, t: 9, w: Math.random(), r: 0.1, a: 0, ok: false }));
+    const splGeo = new THREE.BufferGeometry(), SPL = 3; ['position', 'color'].forEach(k => splGeo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(RIP_N * SPL * 3), 3)));
+    const splMesh = new THREE.Points(splGeo, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); splMesh.frustumCulled = false; scene.add(splMesh);
+    // Islak zeminde köşe fenerlerinin yumuşak yansıması
+    const wetTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.38)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+    const wetMat = new THREE.MeshBasicMaterial({ map: wetTex, color: 0xffc47a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const wetGlow = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), wetMat); m.rotation.set(-Math.PI / 2, 0, Math.atan2(x, z)); m.userData = { x, z }; scene.add(m); return m; });
 
     // Sis: arenanın çevresinde ağır ağır akan bulut katmanları (sahanın içi okunaklı kalır)
     const fogTex = (() => {
@@ -1628,23 +1649,34 @@
       });
       propFx.glows.forEach(g => { if (g.parent.visible) g.scale.setScalar(g.userData.b * (1 + Math.sin(t * 6 + g.userData.p) * 0.03 + Math.sin(t * 13 + g.userData.p) * 0.02)); });
 
-      rainLines.visible = ripMesh.visible = wRain > 0.02;
+      rainLines.visible = ripMesh.visible = splMesh.visible = wRain > 0.02;
+      wetGlow.forEach(m => { m.visible = wRain > 0.02; });
       if (rainLines.visible) {
-        rainMat.opacity = wRain * 0.42; ripMat.opacity = wRain * 0.3; const a = rainGeo.attributes.position.array, lean = 0.1 + gust * 0.05;
+        rainMat.opacity = wRain * 0.34; const a = rainGeo.attributes.position.array, lean = 0.1 + gust * 0.05;
         rainData.forEach((d, i) => {
           d.y -= d.v * dt; if (d.y < 0) { d.y += 17; d.x = spread(36); d.z = spread(36); }
           const j = i * 6; a[j] = d.x + d.y * lean; a[j + 1] = d.y; a[j + 2] = d.z; a[j + 3] = a[j] + d.l * lean; a[j + 4] = d.y + d.l; a[j + 5] = d.z;
         });
         rainGeo.attributes.position.needsUpdate = true;
-        const half = state.arenaSize - 0.5;
+        const half = state.arenaSize - 0.5, sp = splGeo.attributes.position.array, sc = splGeo.attributes.color.array;
         ripData.forEach((d, i) => {
-          d.l += dt * 1.9; if (d.l > 1) { d.l = Math.random() * 0.2; d.x = spread(half); d.z = spread(half); }
-          wDummy.position.set(d.x, 0.115, d.z); wDummy.rotation.set(-Math.PI / 2, 0, 0); wDummy.scale.setScalar(d.l > 0.94 || overPit(d.x, d.z) || !isInside(d.x, d.z, state.arenaSize, arenaCur, 0.2) ? 0.0001 : 0.04 + d.l * 0.24); wDummy.updateMatrix(); ripMesh.setMatrixAt(i, wDummy.matrix);
+          d.t += dt;
+          if (d.t > 0.42 + d.w) { d.t = 0; d.w = Math.random() * 0.5; d.x = spread(half); d.z = spread(half); d.r = 0.07 + Math.random() * 0.09; d.a = Math.random() * 6.28; d.ok = !overPit(d.x, d.z) && isInside(d.x, d.z, state.arenaSize, arenaCur, 0.2); }
+          const k = d.t / 0.42, on = d.ok && k < 1, f = on ? (1 - k) * (1 - k) * wRain : 0;
+          wDummy.position.set(d.x, 0.115, d.z); wDummy.rotation.set(-Math.PI / 2, 0, 0); wDummy.scale.setScalar(on ? 0.02 + d.r * Math.sqrt(k) : 0.0001); wDummy.updateMatrix(); ripMesh.setMatrixAt(i, wDummy.matrix);
+          ripMesh.setColorAt(i, ripCol.setRGB(0.3 * f, 0.36 * f, 0.42 * f));
+          for (let q = 0; q < SPL; q++) { // sıçrayan minik damlalar
+            const j = (i * SPL + q) * 3, an = d.a + q * 2.1, u = d.t, y = 0.12 + (1.15 + q * 0.2) * u - 4.9 * u * u, g = on && y > 0.115 ? 0.5 * wRain : 0;
+            sp[j] = d.x + Math.sin(an) * u * 0.45; sp[j + 1] = Math.max(0.115, y); sp[j + 2] = d.z + Math.cos(an) * u * 0.45; sc[j] = 0.8 * g; sc[j + 1] = 0.9 * g; sc[j + 2] = g;
+          }
         });
-        ripMesh.instanceMatrix.needsUpdate = true;
+        ripMesh.instanceMatrix.needsUpdate = true; ripMesh.instanceColor.needsUpdate = true;
+        splGeo.attributes.position.needsUpdate = splGeo.attributes.color.needsUpdate = true;
+        const wh = state.arenaSize / 2 - 0.6; wetMat.opacity = wRain * (0.2 + Math.sin(t * 2.1) * 0.012);
+        wetGlow.forEach(m => { m.position.set(m.userData.x * wh, 0.112, m.userData.z * wh * arenaCur.kz); m.scale.set(state.arenaSize * 0.17, state.arenaSize * 0.34, 1); });
       }
       // Yağmurda zemin ıslak görünür
-      activeFloor.material.roughness = 0.86 - wRain * 0.46;
+      activeFloor.material.roughness = 0.86 - wRain * 0.5;
 
       fogMat.opacity = wFog * (isDarkMode ? 0.28 : 0.72);
       fogSheets.forEach(m => {
@@ -4030,6 +4062,7 @@
     const shapeFor = id => ARENA_SHAPES[Object.prototype.hasOwnProperty.call(ARENA_SHAPES, id) ? id : 'kare'];
 
     function startMatchLocal(isAuthoritative = true) {
+      matchStats = { by: new Map(), firstDone: false };
       state.roundId = 1;
       state.shrinkIdx = 0;
       state.noOrbStreak = 0;
@@ -4206,7 +4239,7 @@
       if (state.mode !== 'host' || !p.alive || p.upgrade) return;
       const idx = state.orbs.findIndex(o => !o.taken && Math.hypot(p.x - o.x, p.z - o.z) <= ORB_RADIUS + PLAYER_RADIUS * 0.65);
       if (idx < 0) return;
-      broadcast({ type: 'ORB_TAKEN', playerId: p.id, idx });
+      broadcast({ type: 'ORB_TAKEN', playerId: p.id, idx }); tally(p.id, 'orbs');
       orbTakenEffects(p, idx);
     }
 
@@ -4226,6 +4259,79 @@
       duvar: '🧱 Duvar Avcısı', ikili: '🎳 Bir Taşla İki Kuş', nisan: '🎯 Keskin Nişancı', burun: '👃 Burun Buruna',
       yelek: '🥫 Teneke Kahraman', kose: '📐 Kendi Köşesinde Öldü', kipirdamadi: '🗿 Yerinden Kıpırdamadı', kilpayi: '💨 Kıl Payı'
     };
+    const isGrazed = (v, shots) => shots.some(sh => sh.shooterId !== v.id && !isAlly(v, state.players.find(q => q.id === sh.shooterId) || v) && sh.path.some(g => {
+      const dx = Math.sin(g.angle), dz = Math.cos(g.angle), len = Math.hypot(g.ex - g.sx, g.ez - g.sz);
+      const along = (v.x - g.sx) * dx + (v.z - g.sz) * dz;
+      return along > 0 && along < len && Math.abs((v.x - g.sx) * dz - (v.z - g.sz) * dx) < HIT_RADIUS + 0.45;
+    }));
+
+    // Maç sonu istatistikleri: oda sahibi sayar, maçı bitiren sonuçla birlikte herkese gider
+    const AWARDS = {
+      kills: ['🎯', 'En çok eleyen', n => `${n} eleme`],
+      first: ['👻', 'Hep ilk elenen', n => `${n} kez`],
+      duels: ['⚔️', 'Düello ustası', n => `${n} düello`],
+      rival: ['🥊', 'Kafayı takmış', n => `${n} kez`], // hep aynı kişiyi vuran
+      graze: ['💨', 'Kıl payı kurtulan', n => `${n} kez`],
+      miss: ['🎈', 'Havaya sıkan', n => `${n} ıska`],
+      still: ['🗿', 'Heykel gibi duran', n => `${n} tur`],
+      orbs: ['🎁', 'Upgrade avcısı', n => `${n} upgrade`],
+      alive: ['🌱', 'En uzun yaşayan', n => `${n} tur`]
+    };
+    const AWARD_MIN = { first: 2, rival: 2, miss: 2, still: 2, orbs: 2 };
+    let matchStats = null;
+    function tally(id, key, n = 1) {
+      if (!matchStats) return;
+      const m = matchStats.by.get(id) || {}; m[key] = (m[key] || 0) + n; matchStats.by.set(id, m);
+    }
+    function tallyShots(shots, alivePlayers, killOrder, hitEvents, dead, resetAll) {
+      if (!matchStats) return;
+      shots.forEach(sh => { if (!hitEvents.some(h => h.shooterId === sh.shooterId)) tally(sh.shooterId, 'miss'); });
+      killOrder.filter(k => dead.includes(k.targetId)).forEach(k => { tally(k.shooterId, 'kills'); tally(k.shooterId, 'v:' + k.targetId); });
+      alivePlayers.forEach(p => {
+        if (Math.hypot(p.x, p.z) < 0.25) tally(p.id, 'still');
+        if (dead.includes(p.id)) return;
+        tally(p.id, 'alive'); if (isGrazed(p, shots) && !hitEvents.some(h => h.targetId === p.id)) tally(p.id, 'graze');
+      });
+      if (dead.length && !matchStats.firstDone) { matchStats.firstDone = true; if (getSeated().length > 2 && dead.length < alivePlayers.length) dead.forEach(id => tally(id, 'first')); }
+      if (resetAll) matchStats.firstDone = false;
+    }
+    // En fazla 5 satır; önce eleme ve ilk elenen, sonra henüz adı geçmeyenlere öncelik. İkiden fazla kişi eşitse o satır yok.
+    function pickAwards(playersState) {
+      if (!matchStats || !playersState || !playersState.some(p => p.score >= state.winScore)) return [];
+      const seated = getSeated(), get = (p, k) => (matchStats.by.get(p.id) || {})[k] || 0, cand = [];
+      Object.keys(AWARDS).forEach(key => {
+        if (key === 'rival') {
+          if (seated.length < 3) return;
+          let best = null; seated.forEach(a => seated.forEach(b => { const n = get(a, 'v:' + b.id); if (n >= AWARD_MIN.rival && (!best || n > best.n)) best = { key, ids: [a.id], to: b.id, n }; }));
+          if (best) cand.push(best); return;
+        }
+        const n = Math.max(...seated.map(p => get(p, key))); if (n < (AWARD_MIN[key] || 1)) return;
+        const ids = seated.filter(p => get(p, key) === n).map(p => p.id);
+        if (ids.length <= 2 && ids.length < Math.max(2, seated.length)) cand.push({ key, ids, n });
+      });
+      const out = cand.filter(c => c.key === 'kills' || c.key === 'first'), rest = cand.filter(c => !out.includes(c));
+      while (out.length < 5 && rest.length) {
+        const fresh = rest.findIndex(c => c.ids.some(id => !out.some(o => o.ids.includes(id))));
+        out.push(rest.splice(Math.max(0, fresh), 1)[0]);
+      }
+      return out;
+    }
+    function showAwards(list) {
+      const box = document.getElementById('awardList'); box.textContent = '';
+      (Array.isArray(list) ? list : []).slice(0, 5).forEach(o => {
+        if (!o || !Object.prototype.hasOwnProperty.call(AWARDS, o.key)) return;
+        const who = id => state.players.find(p => p.id === id), ps = (Array.isArray(o.ids) ? o.ids : []).slice(0, 2).map(who).filter(Boolean), to = o.to && who(o.to);
+        if (!ps.length || (o.key === 'rival' && !to)) return;
+        const [icon, label, val] = AWARDS[o.key], row = document.createElement('div'); row.className = 'award-row';
+        const add = (cls, txt) => { const e = document.createElement('span'); e.className = cls; e.textContent = txt; row.appendChild(e); return e; };
+        add('award-ic', icon); add('award-lb', label);
+        const nm = add('award-nm', ps.map(p => p.name).join(' ve ') + (to ? ` → ${to.name}` : '')); nm.style.color = ps.length === 1 ? SLOT_COLORS[ps[0].slot % SLOT_COLORS.length].css : '';
+        add('award-n', val(clamp(Math.floor(num(o.n)), 1, 999)));
+        box.appendChild(row);
+      });
+      document.getElementById('awardBox').classList.toggle('hidden', !box.children.length);
+    }
+
     function pickTitles(shots, alivePlayers, killed, killOrder, shieldBroken, deadHeat, half) {
       const out = [];
       const give = (id, key) => { if (out.length < 2 && !out.some(o => o.id === id)) out.push({ id, key }); };
@@ -4249,12 +4355,7 @@
       alivePlayers.forEach(v => {
         if (killed.has(v.id)) return;
         if (shieldBroken.has(v.id)) { give(v.id, 'yelek'); return; }
-        const grazed = shots.some(sh => !isAlly(v, state.players.find(q => q.id === sh.shooterId) || v) && sh.path.some(g => {
-          const dx = Math.sin(g.angle), dz = Math.cos(g.angle), len = Math.hypot(g.ex - g.sx, g.ez - g.sz);
-          const along = (v.x - g.sx) * dx + (v.z - g.sz) * dz;
-          return along > 0 && along < len && Math.abs((v.x - g.sx) * dz - (v.z - g.sz) * dx) < HIT_RADIUS + 0.45;
-        }));
-        if (grazed) give(v.id, 'kilpayi');
+        if (isGrazed(v, shots)) give(v.id, 'kilpayi');
       });
       return out;
     }
@@ -4458,6 +4559,8 @@
 
       const playersState = state.players.map(p => ({ id: p.id, score: p.score, alive: p.alive, upgrade: p.upgrade }));
       before.forEach(b => { b.p.score = b.score; b.p.alive = b.alive; b.p.upgrade = b.upgrade; });
+      const deadNow = ['elim', 'point', 'dead_victory'].includes(outcome) ? Array.from(killed) : [];
+      tallyShots(shots, alivePlayers, killOrder, hitEvents, deadNow, resetAll);
 
       return {
         shots,
@@ -4471,6 +4574,7 @@
         shieldBrokenIds: Array.from(shieldBroken),
         killedIds: Array.from(killed),
         duel,
+        awards: pickAwards(playersState),
         titles: duel ? [] : pickTitles(shots, alivePlayers, killed, killOrder, shieldBroken, deadHeat, half),
         playersState
       };
@@ -4786,6 +4890,9 @@
           summaryText: d.foul ? `Rakibi iki kez erken bastı · ${w.name} +1 puan!` : `${w.name} önce ateş etti · +1 puan!`,
           playersState: state.players.map(p => ({ id: p.id, score: p.score + (!p.spec && isAlly(w, p) ? 1 : 0), alive: p.alive && !dead.includes(p.id), upgrade: p.upgrade }))
         };
+        const lost = d.pl.find(p => p.id !== d.first);
+        tally(w.id, 'duels'); tally(w.id, 'kills'); tally(w.id, 'v:' + lost.id); if (matchStats) matchStats.firstDone = false;
+        fd.awards = pickAwards(fd.playersState);
         broadcast({ type: 'DUEL_END', fireData: fd }); endDuel(fd);
       }
     }
@@ -4867,6 +4974,7 @@
             </div>
           `;
         }).join('');
+        showAwards(state.fireData && state.fireData.awards);
         document.getElementById('nightScore').innerHTML = getSeated().sort((a, b) => (b.wins || 0) - (a.wins || 0)).map(p => `
           <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2e2924]"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${SLOT_COLORS[p.slot % SLOT_COLORS.length].css}"></span>${p.name} <span class="font-mono-num text-[#c45742]">${p.wins || 0}</span></span>`).join('');
         const meNow = getMe();
