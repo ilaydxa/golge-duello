@@ -483,7 +483,7 @@
 
       <div class="mt-3">
         <div class="text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#7a6957] mb-1.5">Karakterini Seç</div>
-        <div class="grid grid-cols-5 gap-1.5">
+        <div class="grid grid-cols-3 gap-1.5">
           <button data-char="peekaboo" class="char-pill active rounded-2xl px-0.5 py-1.5 text-center min-w-0">
             <div class="flex justify-center gap-1 mb-1">
               <span class="w-2.5 h-2.5 rounded-full bg-[#a584bd]"></span>
@@ -518,6 +518,13 @@
               <span class="w-2.5 h-2.5 rounded-full bg-[#7b8439]"></span>
             </div>
             <div class="text-[10px] font-extrabold text-[#2e2924]">Kozalak</div>
+          </button>
+          <button data-char="pamuk" class="char-pill rounded-2xl px-0.5 py-1.5 text-center min-w-0">
+            <div class="flex justify-center gap-1 mb-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#e6ddd2] border border-[#cbbfae]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[#87403f]"></span>
+            </div>
+            <div class="text-[10px] font-extrabold text-[#2e2924]">Pamuk</div>
           </button>
         </div>
       </div>
@@ -572,6 +579,7 @@
         <button data-lchar="palamut" class="lchar-pill seg-btn rounded-xl px-2.5 py-1.5 text-[11.5px] font-extrabold">Mantar</button>
         <button data-lchar="ordek" class="lchar-pill seg-btn rounded-xl px-2.5 py-1.5 text-[11.5px] font-extrabold">Ördek</button>
         <button data-lchar="kozalak" class="lchar-pill seg-btn rounded-xl px-2.5 py-1.5 text-[11.5px] font-extrabold">Kozalak</button>
+        <button data-lchar="pamuk" class="lchar-pill seg-btn rounded-xl px-2.5 py-1.5 text-[11.5px] font-extrabold">Pamuk</button>
       </div>
       <div class="w-full rounded-2xl bg-[#efe8da]/60 border border-[#d5c7b2] overflow-hidden my-2.5" style="height:230px">
         <canvas id="roomCharPreviewCanvas"></canvas>
@@ -719,13 +727,14 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v12-';
+    const PEER_PREFIX = 'golge-duello-3d-v13-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
     const ARENA_STAGES = [15.5, 13.0, 10.8, 8.8, 7.2, 5.8, 4.6, 3.6];
     const WALL_HEIGHT = 0.78;
     const WALL_THICKNESS = 0.85;
+    const wallT = size => WALL_THICKNESS * Math.max(0.3, Math.pow(size / 15.5, 0.8)); // Saha küçüldükçe duvar da incelir
     const MOVE_SPEED = 7.4;
     const BULLET_SPEED = 36.0;
     const PLAYER_RADIUS = 0.56;
@@ -794,49 +803,65 @@
       }
     ];
 
-    // Arena boyutuna göre random engel havuzları (merkez (0,0) ve köşe spawn'ları açık bırakır)
-    // Saha şekilleri. c: köşeden kesilen pay, notch: köşe içe girintili mi (artı), kz: derinlik oranı
+    // Saha şekilleri. c: köşeden kesilen pay, notch: köşe içe girintili mi (artı), kz: derinlik oranı, rd: köşe yuvarlaklığı (1 = daire)
     const ARENA_SHAPES = {
-      kare:  { c: 0, notch: false, kz: 1 },
-      kesik: { c: 0.32, notch: false, kz: 1 },
-      genis: { c: 0, notch: false, kz: 0.74 },
-      arti:  { c: 0.3, notch: true, kz: 1 }
+      kare:   { c: 0, notch: false, kz: 1 },
+      kirpik: { c: 0.17, notch: false, kz: 1 },
+      kesik:  { c: 0.32, notch: false, kz: 1 },
+      genis:  { c: 0, notch: false, kz: 0.74 },
+      yayvan: { c: 0, notch: false, kz: 0.87 },
+      arti:   { c: 0.3, notch: true, kz: 1 },
+      centik: { c: 0.17, notch: true, kz: 1 },
+      daire:  { c: 0, notch: false, kz: 1, rd: 1 }
     };
-    const SQUARE_FROM = 4; // Bu boyuttan sonra saha hep kare: son düello herkese eşit
+    Object.values(ARENA_SHAPES).forEach(q => { q.rd = q.rd || 0; });
 
-    // Engeller: duvar (mermiyi keser) ve pit = boşluk (yürünmez, mermi üstünden geçer). Merkez hep boş: herkes orada başlar.
+    // Engeller: duvar (mermiyi keser) ve boşluk (yürünmez, mermi üstünden geçer). Merkez hep boş: herkes orada başlar.
+    const wall = (x, z, w, d) => ({ x, z, w, d });
     const hole = (x, z, r) => ({ x, z, w: r * 2, d: r * 2, pit: true, round: true });
     const gap = (x, z, w, d) => ({ x, z, w, d, pit: true });
-    const OBSTACLE_PRESETS = {
-      15.5: {
-        walls: [
-          [ { x: -3.2, z: 0, w: 0.9, d: 2.8 }, { x: 3.2, z: 0, w: 0.9, d: 2.8 } ],
-          [ { x: 0, z: -3.5, w: 3.0, d: 0.9 }, { x: 0, z: 3.5, w: 3.0, d: 0.9 } ],
-          [ { x: -2.8, z: -2.8, w: 1.2, d: 1.2 }, { x: 2.8, z: 2.8, w: 1.2, d: 1.2 } ]
-        ],
-        pits: [
-          [ hole(-3.8, 0, 1.2), hole(3.8, 0, 1.2) ],
-          [ gap(0, -3.5, 3.4, 1.3), gap(0, 3.5, 3.4, 1.3) ],
-          [ hole(-3.5, -3.2, 0.9), hole(3.5, -3.2, 0.9), hole(-3.5, 3.2, 0.9), hole(3.5, 3.2, 0.9) ],
-          [ gap(-3.5, 0, 1.5, 3.0), { x: 3.3, z: 0, w: 0.9, d: 2.8 } ],
-          [ gap(-3.1, 2.9, 1.9, 1.9), gap(3.1, -2.9, 1.9, 1.9) ]
-        ]
-      },
-      13.0: {
-        walls: [
-          [ { x: -2.7, z: 0, w: 0.85, d: 2.3 }, { x: 2.7, z: 0, w: 0.85, d: 2.3 } ],
-          [ { x: 0, z: -2.9, w: 2.4, d: 0.85 }, { x: 0, z: 2.9, w: 2.4, d: 0.85 } ]
-        ],
-        pits: [
-          [ hole(-3.1, 0, 1.0), hole(3.1, 0, 1.0) ],
-          [ gap(0, -2.9, 2.6, 1.1), gap(0, 2.9, 2.6, 1.1) ],
-          [ gap(-2.7, 2.5, 1.5, 1.5), gap(2.7, -2.5, 1.5, 1.5) ]
-        ]
-      },
-      10.8: {
-        walls: [ [ { x: -2.3, z: -2.1, w: 1.0, d: 1.0 }, { x: 2.3, z: 2.1, w: 1.0, d: 1.0 } ] ],
-        pits: [ [ hole(-2.5, 0, 0.75), hole(2.5, 0, 0.75) ] ]
-      }
+    const pairX = (f, x, ...a) => [f(-x, 0, ...a), f(x, 0, ...a)], pairZ = (f, z, ...a) => [f(0, -z, ...a), f(0, z, ...a)], diag = (f, x, z, ...a) => [f(-x, -z, ...a), f(x, z, ...a)];
+    // Her boyutun kendi tasarım havuzu: [şekil, engeller]. Küçüldükçe sadeleşir ki son düello adil kalsın.
+    const ARENA_POOLS = {
+      15.5: [
+        ['kare', []], ['kare', pairX(wall, 3.2, 0.9, 2.8)], ['kare', pairX(hole, 3.8, 1.2)], ['kare', [...diag(hole, 3.5, 3.2, 0.9), ...diag(hole, -3.5, 3.2, 0.9)]],
+        ['kirpik', pairZ(wall, 3.5, 3.0, 0.9)], ['kirpik', diag(gap, -3.1, 2.9, 1.9, 1.9)],
+        ['kesik', []], ['kesik', diag(wall, 2.8, 2.8, 1.2, 1.2)], ['kesik', pairZ(gap, 3.5, 3.4, 1.3)],
+        ['genis', pairX(hole, 3.8, 1.2)], ['genis', pairX(wall, 3.6, 0.9, 2.6)],
+        ['arti', []], ['arti', [gap(-3.5, 0, 1.5, 3.0), wall(3.3, 0, 0.9, 2.8)]],
+        ['daire', []], ['daire', pairX(hole, 3.8, 1.2)], ['daire', pairZ(wall, 3.4, 2.8, 0.9)]
+      ],
+      13.0: [
+        ['kare', []], ['kare', pairX(wall, 2.7, 0.85, 2.3)], ['kare', pairX(hole, 3.1, 1.0)], ['kare', diag(gap, -2.7, 2.5, 1.5, 1.5)],
+        ['kirpik', [...pairX(hole, 3.2, 0.75), ...pairZ(hole, 3.2, 0.75)]], ['kesik', pairZ(wall, 2.9, 2.4, 0.85)], ['kesik', []],
+        ['yayvan', pairX(gap, 3.0, 1.1, 2.6)], ['genis', diag(wall, 2.9, 1.7, 1.1, 1.1)],
+        ['centik', pairZ(gap, 2.9, 2.6, 1.1)], ['arti', [hole(-2.8, 0, 0.9), wall(2.8, 0, 0.85, 2.2)]],
+        ['daire', []], ['daire', diag(hole, 2.2, 2.2, 0.95)]
+      ],
+      10.8: [
+        ['kare', []], ['kare', diag(wall, 2.3, 2.1, 1.0, 1.0)], ['kare', pairX(hole, 2.5, 0.75)],
+        ['kirpik', pairZ(gap, 2.4, 2.0, 0.85)], ['kesik', pairX(wall, 2.4, 0.7, 1.7)], ['kesik', []],
+        ['yayvan', diag(hole, -2.5, 1.6, 0.7)], ['genis', pairX(gap, 2.7, 0.9, 1.6)],
+        ['centik', [hole(0, -2.5, 0.75), wall(0, 2.4, 1.9, 0.7)]], ['arti', []],
+        ['daire', []], ['daire', pairX(wall, 2.3, 0.7, 1.6)]
+      ],
+      8.8: [
+        ['kare', []], ['kare', pairX(wall, 2.1, 0.6, 1.5)], ['kare', diag(hole, 2.0, 1.9, 0.55)],
+        ['kirpik', pairX(hole, 2.2, 0.6)], ['kesik', []], ['kesik', pairZ(wall, 2.1, 1.5, 0.6)],
+        ['yayvan', pairX(gap, 2.2, 0.75, 1.4)], ['centik', diag(wall, -1.9, 1.7, 0.75, 0.75)], ['arti', []],
+        ['daire', []], ['daire', pairX(hole, 2.1, 0.55)]
+      ],
+      7.2: [
+        ['kare', []], ['kare', pairX(hole, 1.9, 0.45)], ['kare', diag(wall, 1.6, 1.5, 0.6, 0.6)],
+        ['kirpik', []], ['kirpik', pairZ(wall, 1.8, 1.2, 0.5)], ['kesik', [hole(1.8, 0, 0.45), wall(-1.8, 0, 0.5, 1.2)]],
+        ['yayvan', []], ['centik', []], ['daire', []], ['daire', pairX(hole, 1.8, 0.42)]
+      ],
+      5.8: [
+        ['kare', []], ['kare', pairX(hole, 1.55, 0.36)], ['kare', pairZ(wall, 1.6, 0.95, 0.4)],
+        ['kirpik', []], ['kesik', []], ['yayvan', []], ['centik', []], ['daire', []]
+      ],
+      4.6: [ ['kare', []], ['kare', pairX(wall, 1.36, 0.32, 0.75)], ['kirpik', []], ['kesik', []], ['centik', []], ['daire', []] ],
+      3.6: [ ['kare', []], ['kare', []], ['kirpik', []], ['kesik', []], ['daire', []] ]
     };
 
     const SLOT_COLORS = [
@@ -850,8 +875,8 @@
       { name: 'Kömür', hex: 0x57505e, css: '#57505e', dark: '#37323d' }
     ];
 
-    const CHAR_LABELS = { peekaboo: 'Peekaboo', takla: 'Tilki', palamut: 'Mantar', ordek: 'Ördek', kozalak: 'Kozalak' };
-    const CHAR_IDS = ['peekaboo', 'takla', 'palamut', 'ordek', 'kozalak'];
+    const CHAR_LABELS = { peekaboo: 'Peekaboo', takla: 'Tilki', palamut: 'Mantar', ordek: 'Ördek', kozalak: 'Kozalak', pamuk: 'Pamuk' };
+    const CHAR_IDS = ['peekaboo', 'takla', 'palamut', 'ordek', 'kozalak', 'pamuk'];
 
     const ICE_CONFIG = {
       debug: 0,
@@ -999,6 +1024,7 @@
       deflate() { this._tone(720, 110, 0.75, 'triangle', 0.16); this._tone(980, 1300, 0.12, 'sine', 0.08, 0.8); }
       tumble() { [420, 560, 380, 250].forEach((f, i) => this._tone(f, f * 0.7, 0.13, 'triangle', 0.13, i * 0.14)); }
       pop() { this._tone(260, 900, 0.1, 'sine', 0.2); this._tone(300, 180, 0.12, 'triangle', 0.14, 0.95); }
+      lullaby() { [784, 659, 523, 392].forEach((f, i) => this._tone(f, f * 0.98, 0.2, 'triangle', 0.12, i * 0.13)); }
       rattle() { for (let i = 0; i < 7; i++) this._tone(340 + (i % 3) * 110, 180, 0.05, 'square', 0.06, i * 0.09); }
       // Ateşin üstüne binen kısa, karaktere özel ses
       voice(c) {
@@ -1006,6 +1032,7 @@
         else if (c === 'takla') { this._tone(520, 190, 0.16, 'triangle', 0.09, 0.02); }
         else if (c === 'palamut') { this._tone(180, 420, 0.12, 'sine', 0.13, 0.02); }
         else if (c === 'ordek') { this._tone(620, 340, 0.1, 'sawtooth', 0.06, 0.04); this._tone(900, 1500, 0.08, 'sine', 0.05, 0.12); }
+        else if (c === 'pamuk') { this._tone(784, 784, 0.1, 'triangle', 0.08, 0.02); this._tone(1047, 1047, 0.14, 'triangle', 0.07, 0.1); }
         else if (c === 'kozalak') { for (let i = 0; i < 3; i++) this._tone(420 - i * 60, 210, 0.05, 'square', 0.045, 0.03 + i * 0.05); }
       }
       win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this._tone(f, f, 0.34, 'triangle', 0.12, i * 0.11)); }
@@ -1329,16 +1356,16 @@
 
     const pillarGeo = roundBox(1.16, WALL_HEIGHT + 0.2, 1.16, 0.12), pillarCap = roundBox(1.3, 0.12, 1.3, 0.12);
     function buildCornerPropSet() {
-      const grp = new THREE.Group();
-      const base = new THREE.Mesh(pillarGeo, copeMat); base.castShadow = true; base.receiveShadow = true; grp.add(base);
-      const cap = new THREE.Mesh(pillarCap, copeMat); cap.position.y = WALL_HEIGHT + 0.17; cap.castShadow = true; cap.receiveShadow = true; grp.add(cap);
+      const grp = new THREE.Group(), fit = new THREE.Group(); grp.add(fit);
+      const base = new THREE.Mesh(pillarGeo, copeMat); base.castShadow = true; base.receiveShadow = true; fit.add(base);
+      const cap = new THREE.Mesh(pillarCap, copeMat); cap.position.y = WALL_HEIGHT + 0.17; cap.castShadow = true; cap.receiveShadow = true; fit.add(cap);
       const variants = propTemplates.map(v => v.clone());
-      variants.forEach((v, idx) => { v.visible = (idx === 0); grp.add(v); });
+      variants.forEach((v, idx) => { v.visible = (idx === 0); fit.add(v); });
       grp.traverse(o => {
         if (o.name === 'flame') { propFx.flames.push(o); o.userData.p = Math.random() * 9; }
         if (o.name === 'glow') { propFx.glows.push(o); o.userData.b = o.scale.x; o.userData.p = Math.random() * 9; }
       });
-      return { grp, variants };
+      return { grp, fit, base, variants };
     }
 
     for (let i = 0; i < 4; i++) {
@@ -1423,7 +1450,7 @@
         embData.forEach((d, i) => {
           d.l += d.v * dt; if (d.l > 1) { d.l = 0; d.p = Math.random() * 9; }
           const c = cornerAnchors[d.c].grp.position, k = d.l;
-          a[i * 3] = c.x + Math.sin(t * 1.7 + d.p) * (0.15 + k * 0.7) + gust * k * 0.9; a[i * 3 + 1] = k > 0.97 ? -5 : 1.6 + k * 4.2; a[i * 3 + 2] = c.z + Math.cos(t * 1.3 + d.p * 2) * (0.15 + k * 0.6);
+          a[i * 3] = c.x + Math.sin(t * 1.7 + d.p) * (0.15 + k * 0.7) + gust * k * 0.9; a[i * 3 + 1] = k > 0.97 ? -5 : 0.98 + 0.62 * cornerAnchors[d.c].fit.scale.x + k * 4.2; a[i * 3 + 2] = c.z + Math.cos(t * 1.3 + d.p * 2) * (0.15 + k * 0.6);
         });
         embGeo.attributes.position.needsUpdate = true;
       }
@@ -1639,10 +1666,15 @@
 
     /* --- Saha: duvar, zemin, sekme ve yürüme sınırı aynı çokgenden türetilir --- */
     let activeObstacles = [];
-    const arenaCur = { c: 0, notch: false, kz: 1 }; // Ekrandaki şekil (küçülürken hedefe doğru akar)
+    const arenaCur = { c: 0, notch: false, kz: 1, rd: 0 }; // Ekrandaki şekil (küçülürken hedefe doğru akar)
     let arenaTgt = ARENA_SHAPES.kare;
     // Köşeler: (x+,z+) → (x-,z+) → (x-,z-) → (x+,z-)
     function arenaPoly(size, sh) {
+      if (sh.rd > 0.004) { // yuvarlak köşeler; rd = 1 tam daire
+        const h = size / 2, q = 1 - sh.rd, out = [], n = 16, last = sh.rd > 0.999 ? n - 1 : n;
+        [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([x, z], k) => { for (let j = 0; j <= last; j++) { const a = (k + j / n) * Math.PI / 2; out.push([h * (x * q + sh.rd * Math.cos(a)), h * sh.kz * (z * q + sh.rd * Math.sin(a))]); } });
+        return out;
+      }
       const h = size / 2, c = sh.c < 0.004 ? 0 : sh.c, m = sh.notch ? 1 - c : 1 - c / 2;
       const q = c ? [[1, 1 - c], [m, m], [1 - c, 1]] : [[1, 1]];
       if (c && !sh.notch) q.splice(1, 1);
@@ -1695,6 +1727,10 @@
 
     // Mermi/nişan için duvar kenarı: içeriden dışarı bakan en yakın kenar
     function rayWalls(ox, oz, dx, dz, size, sh) {
+      if (sh.rd === 1) { // tam daire: mermi gerçek yaydan seker
+        const r = size / 2, b = ox * dx + oz * dz, t = -b + Math.sqrt(Math.max(0, b * b - (ox * ox + oz * oz - r * r)));
+        return { t: Math.max(t, 0.0011), nx: -(ox + dx * t) / r, nz: -(oz + dz * t) / r };
+      }
       const p = arenaPoly(size, sh); let best = null;
       for (let i = 0; i < p.length; i++) {
         const a = p[i], b = p[(i + 1) % p.length], n = edgeN(a, b), f = dx * n[0] + dz * n[1];
@@ -1710,6 +1746,10 @@
     function keepInside(x, z, size, sh, m = PLAYER_RADIUS * 0.65) {
       const h = size / 2, sx = x < 0 ? -1 : 1, sz = z < 0 ? -1 : 1;
       let ax = Math.min(Math.abs(x), Math.max(0.55, h - m)), az = Math.min(Math.abs(z), Math.max(0.55, h * sh.kz - m));
+      if (sh.rd * h > m) {
+        const q = h * (1 - sh.rd), d = Math.hypot(ax - q, az - q), lim = h * sh.rd - m;
+        if (ax > q && az > q && d > lim) { ax = q + (ax - q) / d * lim; az = q + (az - q) / d * lim; }
+      }
       if (sh.c > 0.004) {
         if (sh.notch) {
           const e = h * (1 - sh.c) - m;
@@ -1794,19 +1834,21 @@
     }
 
     function updateArenaMeshes(size) {
-      const p = arenaPoly(size, arenaCur), c = arenaCur.c < 0.004 ? 0 : arenaCur.c;
+      const p = arenaPoly(size, arenaCur), c = arenaCur.c < 0.004 ? 0 : arenaCur.c, wt = wallT(size), k = wt / WALL_THICKNESS;
       swapGeo(activeFloor, slabGeo(offsetPoly(p, 0.1), size));
-      swapGeo(apronSlab, slabGeo(offsetPoly(p, 1.8), 1, 0.34));
-      swapGeo(wallBody, ringGeo(p, offsetPoly(p, WALL_THICKNESS), 0, WALL_HEIGHT));
-      swapGeo(wallCope, ringGeo(offsetPoly(p, -0.08), offsetPoly(p, WALL_THICKNESS + 0.08), WALL_HEIGHT, WALL_HEIGHT + 0.14));
+      swapGeo(apronSlab, slabGeo(offsetPoly(p, wt + 0.95 * Math.sqrt(k)), 1, 0.34));
+      swapGeo(wallBody, ringGeo(p, offsetPoly(p, wt), 0, WALL_HEIGHT));
+      swapGeo(wallCope, ringGeo(offsetPoly(p, -0.08 * k), offsetPoly(p, wt + 0.08 * k), WALL_HEIGHT, WALL_HEIGHT + 0.06 + 0.08 * k));
       tileTex.repeat.set(Math.max(2, size / 3.8), Math.max(2, size / 3.8));
 
       // Köşe objeleri: kesik köşede çapraz duvarın ortasında, girintide iç köşede durur
-      const cutC = c && !arenaCur.notch, m = size / 2 * (cutC ? 1 - c / 2 : 1 - c), po = WALL_THICKNESS * (cutC ? 0.42 : 0.66);
+      const cutC = c && !arenaCur.notch, rd = arenaCur.rd, m = size / 2 * (rd ? 1 - rd * 0.293 : cutC ? 1 - c / 2 : 1 - c), po = wt * (cutC ? 0.42 : 0.66 - 0.26 * rd), fs = Math.max(0.5, k), top = WALL_HEIGHT + 0.2;
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z], i) => {
         const g = cornerAnchors[i].grp;
         g.position.x = x * (m + po); g.position.z = z * (m * arenaCur.kz + po);
-        g.rotation.y = cutC ? Math.min(1, c / 0.15) * Math.PI / 4 : 0;
+        // Obje orantılı küçülür, ayağı yerde ve tepesi duvar hizasında kalır
+        const f = cornerAnchors[i]; f.fit.scale.setScalar(fs); f.fit.position.y = top * (1 - fs); f.base.scale.y = 1 / fs; f.base.position.y = top * (1 - 1 / fs);
+        g.rotation.y = cutC ? Math.min(1, c / 0.15) * Math.PI / 4 : rd * Math.PI / 4;
       });
     }
     updateArenaMeshes(ARENA_STAGES[0]);
@@ -1991,6 +2033,7 @@
     }
     const RIG_MAT = {
       felt: rigMaterial('felt', { amt: 1.25, bump: 0.026 }), fur: rigMaterial('fur', { amt: 0.5, bump: 0.012 }), bark: rigMaterial('bark', { amt: 0.6, bump: 0.012 }),
+      hair: rigMaterial('fur', { amt: 0.3, bump: 0.005, rough: 0.62 }), skin: rigMaterial('', { rough: 0.72 }),
       eye: rigMaterial('', { rough: 0.16 }), shell: rigMaterial('fur', { amt: 0.3, shell: true, rough: 0.95 }),
       horn: rigMaterial('', { rough: 0.3, metal: 0.25, gold: true, skinning: false, side: THREE.DoubleSide })
     };
@@ -2085,26 +2128,29 @@
       ordek: { sh: [0.385, 0.57], arm: 0.112, neck: 0.7, leg: 0.19, waveUp: 2.0, idleL: 0.4, eyeY: 1.09,
         body: [[0, 0.03], [0.25, 0.04], [0.42, 0.14], [0.48, 0.32], [0.44, 0.51], [0.365, 0.66], [0.29, 0.8], [0, 0.86]], bz: 1.0 },
       kozalak: { sh: [0.47, 0.53], arm: 0.092, neck: 0.66, leg: 0.19, waveUp: 1.75, idleL: 0.36, eyeY: 0.925,
-        body: [[0, 0.03], [0.24, 0.04], [0.38, 0.12], [0.43, 0.3], [0.41, 0.48], [0.36, 0.64], [0.3, 0.74], [0, 0.78]], bz: 0.96 }
+        body: [[0, 0.03], [0.24, 0.04], [0.38, 0.12], [0.43, 0.3], [0.41, 0.48], [0.36, 0.64], [0.3, 0.74], [0, 0.78]], bz: 0.96 },
+      pamuk: { sh: [0.225, 0.85], arm: 0.07, neck: 0.98, leg: 0.115, legY: 0.47, hipY: 0.5, spineY: 0.64, waveUp: 1.5, idleL: 0.42, eyeY: 1.235,
+        body: [[0, 0.5], [0.27, 0.495], [0.305, 0.515], [0.285, 0.62], [0.235, 0.74], [0.21, 0.84], [0.13, 0.95], [0, 0.97]], bz: 0.9 }
     };
 
     const charCache = {};
     function charModel(id) {
       if (charCache[id]) return charCache[id];
       const D = CHAR_RIG[id];
-      const bones = [['hips', null, 0, 0.24, 0], ['spine', 'hips', 0, 0.46, 0], ['head', 'spine', 0, D.neck, 0], ['eyes', 'head', 0, D.eyeY, 0]];
+      const bones = [['hips', null, 0, D.hipY || 0.24, 0], ['spine', 'hips', 0, D.spineY || 0.46, 0], ['head', 'spine', 0, D.neck, 0], ['eyes', 'head', 0, D.eyeY, 0]];
       const armPts = {};
       [['L', -1], ['R', 1]].forEach(([k, sd]) => {
         const S = [sd * D.sh[0], D.sh[1], 0.03], Eb = [S[0] + sd * 0.045, S[1] - ARM.up, 0.05], W = [Eb[0] + sd * 0.012, Eb[1] - ARM.fo, 0.07];
         armPts[k] = [S, Eb, W];
         bones.push(['sho' + k, 'spine', ...S], ['elb' + k, 'sho' + k, ...Eb], ['han' + k, 'elb' + k, ...W]);
-        bones.push(['leg' + k, null, sd * D.leg, 0.26, 0.02], ['foo' + k, 'leg' + k, sd * D.leg, 0.07, 0.03]);
+        bones.push(['leg' + k, null, sd * D.leg, D.legY || 0.26, 0.02], ['foo' + k, 'leg' + k, sd * D.leg, 0.07, 0.03]);
       });
       if (id === 'peekaboo') bones.push(['stem', 'head', 0, 1.25, 0], ['leafL', 'stem', -0.01, 1.47, 0], ['leafR', 'stem', 0.01, 1.47, 0]);
       if (id === 'takla') bones.push(['tail1', 'hips', 0.04, 0.2, -0.36], ['tail2', 'tail1', 0.08, 0.27, -0.62], ['tail3', 'tail2', 0.1, 0.5, -0.8], ['earL', 'head', -0.27, 1.38, 0], ['earR', 'head', 0.27, 1.38, 0]);
       if (id === 'palamut') bones.push(['hat', 'head', 0, 1.0, 0]);
       if (id === 'ordek') bones.push(['tail1', 'hips', 0, 0.3, -0.42], ['tuft', 'head', 0, 1.5, 0]);
       if (id === 'kozalak') for (let i = 0; i < 6; i++) bones.push(['sc' + i, 'head', 0, 1.0, 0]);
+      if (id === 'pamuk') bones.push(['hair1', 'head', 0, 1.16, -0.24], ['hair2', 'hair1', 0, 0.92, -0.34], ['aho', 'head', 0, 1.6, -0.02], ['scf', 'spine', 0.1, 0.93, 0.2], ['bag', 'hips', -0.2, 0.64, 0.2]);
       const G = new RigGeo(bones.map(b => b[0])), mixC = (a, b, k) => linHex(a).lerp(linHex(b), Math.max(0, Math.min(1, k)));
 
       const bodySkin = id === 'peekaboo'
@@ -2256,6 +2302,93 @@
         [[-0.055, 0.16, 0.42], [0.0, 0.215, 0.05], [0.06, 0.17, -0.4]].forEach(([x, h, rz]) => { G.add('felt', rBall(x + -Math.sin(rz) * h * 0.4, 1.51 + h * 0.36, -0.02, 0.043, h * 0.56, 0.043, -0.1, 0, rz, 14, 12), YE, 'tuft'); });
         [-1, 0, 1].forEach(j => G.add('felt', rBall(j * 0.06, 0.36 - Math.abs(j) * 0.03, -0.49, 0.062, 0.12, 0.075, -0.75, 0, -j * 0.45, 14, 10), YE, 'tail1'));
         const co = new THREE.TorusGeometry(0.355, 0.036, 14, 48); co.rotateX(Math.PI / 2 + 0.03); co.translate(0, 0.715, 0); G.add('felt', co, 0x5c4d7c, 'spine');
+      } else if (id === 'pamuk') {
+        // PAMUK — beyaz dalgalı saç, yeşil pelerin, bordo atkı, deri çanta ve botlar
+        const SK = 0xe0b093, HA = 0xdccfc3, HD = 0xa8988a, GR = 0x5b5b41, CR = 0xd8c9b0, RE = 0x803a3a, BR = 0x6e4631, BD = 0x4d3226, GO = 0xb78b4f;
+        const coat = v => { const k = sstep(0.55, 0.78, v.y); return [['hips', 1 - k], ['spine', k]]; };
+        // Bacak: ten, bol örgü çorap, bağcıklı bot
+        [['L', -1], ['R', 1]].forEach(([k, sd]) => {
+          const x = sd * D.leg, L = 'leg' + k, F = 'foo' + k;
+          G.add('skin', rTube([[x, 0.52, 0.01], [x, 0.4, 0.015], [x, 0.26, 0.02]], u => 0.066 - 0.006 * u, 8, 14), SK, L);
+          G.add('felt', rTube([[x, 0.335, 0.02], [x, 0.27, 0.02], [x, 0.19, 0.02]], u => (0.078 + 0.007 * Math.sin(u * 22)) * roundEnd(u, 0.12, 0.05), 20, 16), CR, L);
+          G.add('felt', rTube([[x, 0.225, 0.02], [x, 0.14, 0.022], [x, 0.03, 0.03]], u => (0.092 + 0.006 * Math.cos(u * 6)) * roundEnd(u, 0.07, 0.1), 14, 18), BR, L);
+          G.add('felt', rBall(x, 0.066, 0.085, 0.092, 0.062, 0.135), BR, F);
+          G.add('felt', rBall(x, 0.024, 0.07, 0.1, 0.024, 0.155), BD, F);
+          for (let i = 0; i < 3; i++) G.add('felt', rBall(x, 0.115 + i * 0.036, 0.118 - i * 0.004, 0.036, 0.007, 0.009, 0, 0, i % 2 ? 0.25 : -0.25, 10, 6), GO, L);
+        });
+        // Fırfırlı etek (altı kapalı) ve palto
+        const sk = rLathe([[0, 0.47], [0.2, 0.455], [0.325, 0.405], [0.352, 0.395], [0.35, 0.42], [0.31, 0.53], [0.25, 0.65], [0, 0.68]], 72, 30, D.bz), sp = sk.attributes.position;
+        for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i), k = 1 + 0.055 * Math.sin(Math.atan2(x, z) * 11) * sstep(0.56, 0.41, sp.getY(i)) * sstep(0.1, 0.28, Math.hypot(x, z)); sp.setX(i, x * k); sp.setZ(i, z * k); }
+        sk.computeVertexNormals(); G.add('felt', sk, CR, 'hips');
+        G.add('felt', rLathe(D.body, 52, 30, D.bz), GR, coat);
+        const ring = (r, y, t, c, skin, n = 60) => { const g = new THREE.TorusGeometry(r, t, 10, n); g.rotateX(Math.PI / 2); g.scale(1, 1, D.bz); g.translate(0, y, 0); G.add('felt', g, c, skin); };
+        ring(0.302, 0.508, 0.014, CR, coat);
+        G.add('felt', rTube([[0, 0.72, zAt(0, 0.72) + 0.004], [0, 0.61, zAt(0, 0.61) + 0.006], [0, 0.505, zAt(0, 0.515) + 0.006]], () => 0.026, 10, 10, [1, 0.4]), CR, coat);
+        // Pelerin: yanları omuzla birlikte kalkar
+        const CP = [[0, 0.75], [0.27, 0.72], [0.345, 0.692], [0.368, 0.7], [0.35, 0.755], [0.295, 0.85], [0.2, 0.94], [0.1, 0.985], [0, 0.99]], cpo = new THREE.SplineCurve(CP.slice(3).map(([x, y]) => new THREE.Vector2(x, y))).getPoints(80);
+        const capeZ = (x, y) => { let b = cpo[0]; for (const p of cpo) if (Math.abs(p.y - y) < Math.abs(b.y - y)) b = p; return D.bz * Math.sqrt(Math.max(0, b.x ** 2 - x * x)); };
+        const cape = v => { const k = 0.62 * sstep(0.12, 0.33, Math.abs(v.x)); return [['spine', 1 - k], [v.x < 0 ? 'shoL' : 'shoR', k]]; };
+        G.add('felt', rLathe(CP, 60, 34, D.bz), GR, cape); ring(0.36, 0.7, 0.017, CR, cape, 72);
+        G.add('felt', rTube([0.95, 0.88, 0.8, 0.705].map(y => [0, y, capeZ(0, y) + 0.004]), () => 0.027, 12, 10, [1, 0.4]), CR, 'spine');
+        [[-0.055, 0.8], [0.055, 0.8]].forEach(([x, y]) => G.add('felt', rBall(x, y, capeZ(x, y) + 0.006, 0.026, 0.026, 0.013, -0.45, 0, 0, 14, 9), GO, 'spine'));
+        // Balon kol, büzgülü manşet ve küçük el
+        [['L', -1], ['R', 1]].forEach(([k, sd]) => {
+          const [S, Eb, W] = armPts[k], g = rTube([S, [(S[0] + Eb[0]) / 2 + sd * 0.01, (S[1] + Eb[1]) / 2, 0.04], Eb, [W[0], W[1] + 0.02, W[2]]], u => (0.062 + 0.056 * Math.pow(Math.sin(sstep(0.12, 0.98, u) * Math.PI), 0.8)) * roundEnd(u, 0.12, 0.1), 24, 18), q = g.userData.s;
+          G.add('felt', g, CR, (v, i) => { const e = sstep(0.36, 0.68, q[i]), h = 0.6 * sstep(0.9, 1, q[i]); return [['sho' + k, 1 - e], ['elb' + k, e * (1 - h)], ['han' + k, e * h]]; });
+          const cu = rTube([[W[0], W[1] + 0.035, W[2]], [W[0], W[1] - 0.005, W[2] + 0.003]], u => 0.046 + 0.018 * u, 6, 30), cp = cu.attributes.position;
+          for (let i = 0; i < cp.count; i++) { const a = Math.atan2(cp.getX(i) - W[0], cp.getZ(i) - W[2]), m = 1 + 0.08 * Math.sin(a * 9) * cu.userData.s[i]; cp.setX(i, W[0] + (cp.getX(i) - W[0]) * m); cp.setZ(i, W[2] + (cp.getZ(i) - W[2]) * m); }
+          G.add('felt', cu, CR, 'han' + k);
+          G.add('skin', rBall(W[0], W[1] - 0.04, W[2] + 0.006, 0.04, 0.055, 0.036, 0, 0, 0, 16, 12), SK, 'han' + k);
+          G.add('skin', rBall(W[0] - sd * 0.034, W[1] - 0.03, W[2] + 0.034, 0.016, 0.032, 0.016, 0.3, 0, sd * 0.45, 10, 8), SK, 'han' + k);
+        });
+        // Baş ve sade yüz
+        const HC = 1.27, hz = (x, y) => 0.315 * Math.sqrt(Math.max(0.05, 1 - (x / 0.335) ** 2 - ((y - HC) / 0.315) ** 2));
+        G.add('skin', rBall(0, 0.98, 0, 0.085, 0.09, 0.085), SK, 'head');
+        G.add('skin', rBall(0, HC, 0, 0.335, 0.315, 0.315, 0, 0, 0, 48, 34), v => mixC(SK, 0xc97a68, v.z > 0 ? 0.6 * Math.exp(-(((Math.abs(v.x) - 0.2) / 0.055) ** 2) - ((v.y - 1.16) / 0.036) ** 2) : 0), 'head');
+        G.add('skin', rBall(0, 1.19, hz(0, 1.19), 0.016, 0.013, 0.013, 0, 0, 0, 10, 8), 0xd8a487, 'head');
+        eyes(0.125, D.eyeY, hz, 0.033, 0.053); smile(1.125, hz, 0.035, 0.014);
+        // Saç: başı saran kütle + perçemler + sırtta dalgalı uzun tutamlar
+        const strand = v => mixC(HA, HD, 0.32 + 0.32 * Math.sin(Math.atan2(v.x, v.z) * 19 + v.y * 5));
+        const sc = rBall(0, HC + 0.018, -0.025, 0.362, 0.342, 0.352, 0, 0, 0, 72, 40), hp = sc.attributes.position;
+        for (let i = 0; i < hp.count; i++) {
+          const x = hp.getX(i), y = hp.getY(i) - HC - 0.018, z = hp.getZ(i) + 0.025, m = sstep(0.0, 0.1, z) * (1 - sstep(0.1, 0.17, y)) * (1 - sstep(0.27, 0.32, Math.abs(x)));
+          const k = (1 + 0.01 * Math.sin(Math.atan2(x, z) * 19)) * (1 - 0.24 * m); hp.setXYZ(i, x * k, y * k + HC + 0.018, z * k - 0.025);
+        }
+        sc.computeVertexNormals(); G.add('hair', sc, strand, 'head');
+        const on = (a, e, o = 0) => [Math.sin(a) * Math.cos(e) * (0.362 + o), HC + 0.018 + Math.sin(e) * (0.342 + o), -0.025 + Math.cos(a) * Math.cos(e) * (0.352 + o)];
+        const lock = (p, r, a, skin, end = 0.6, n = 22) => {
+          const w = Math.abs(Math.sin(a)), g = rTube(p, u => r * roundEnd(u, 0.22, end) + 0.002, n, 12, [1 - 0.55 * w, 0.45 + 0.55 * w]), q = g.userData.s;
+          G.add('hair', g, (v, i) => mixC(HA, HD, 0.12 + 0.3 * Math.abs(Math.sin(i * 1.05)) + 0.15 * q[i]), skin);
+        };
+        [[-0.02, -0.16, 0.12], [0.2, 0.14, 0.25], [0.36, 0.48, 0.14], [-0.3, -0.46, 0.07], [0.6, 0.86, -0.1], [-0.6, -0.86, -0.16], [0.9, 1.16, -0.5], [-0.92, -1.18, -0.54]].forEach(([a0, a1, e], i) =>
+          lock([on(a0, 1.32, -0.02), on(a0 + (a1 - a0) * 0.3, 0.85, 0.018), on(a0 + (a1 - a0) * 0.65, (0.85 + e) * 0.42 + 0.1, 0.028), on(a1, e, 0.012)], i < 4 ? 0.078 : 0.082, a1, 'head'));
+        [-1, 1].forEach(sd => lock([on(sd * 1.38, 0.6, 0.01), on(sd * 1.36, 0, 0.02), [sd * 0.365, 1.08, 0.06], [sd * 0.33, 0.96, 0.12], [sd * 0.365, 0.84, 0.15], [sd * 0.335, 0.74, 0.18]], 0.055, sd * 1.4, v => { const k = 0.35 * sstep(1.1, 0.85, v.y); return [['head', 1 - k], ['hair1', k]]; }, 0.45));
+        const fall = v => { const a = sstep(1.18, 1.0, v.y), b = sstep(0.95, 0.76, v.y); return [['head', 1 - a], ['hair1', a * (1 - b)], ['hair2', a * b]]; };
+        for (let i = 0; i < 15; i++) {
+          const inner = i >= 9, n = inner ? 6 : 9, j = inner ? i - 9 : i, a = Math.PI + (j / (n - 1) - 0.5) * (inner ? 2.1 : 2.75), sn = Math.sin(a), cs = Math.cos(a), w = 0.03 * (j % 2 ? 1 : -1), d = inner ? -0.045 : 0, bot = 0.67 + 0.035 * ((j * 2) % 3) + 0.07 * Math.abs(sn) + (inner ? -0.03 : 0);
+          const at = (y, r, q) => [sn * (r + d) + cs * q, y, cs * (r + d) - 0.03 - sn * q];
+          lock([on(a, 1.0, -0.015), on(a, 0.35, 0.012 + d), at(1.14, 0.37, 0), at(1.0, 0.39, w), at(0.86, 0.425, -w), at(bot, 0.42, w * 1.2)], 0.094, a, fall, 0.34, 34);
+        }
+        G.add('hair', rTube([[0, 1.6, -0.02], [0.035, 1.69, -0.01], [-0.03, 1.745, 0.02], [-0.12, 1.715, 0.05]], u => 0.022 * roundEnd(u, 0.05, 0.75) + 0.002, 16, 9), HA, 'aho');
+        // Kahverengi kurdeleler
+        [-1, 1].forEach(sd => {
+          const x = sd * 0.372, y = 1.36, z = -0.045;
+          [-1, 1].forEach(q => {
+            G.add('felt', rBall(x + sd * 0.012, y + 0.026, z + q * 0.062, 0.026, 0.04, 0.062, q * -0.45, 0, 0, 16, 11), BD, 'head');
+            G.add('felt', rTube([[x, y, z + q * 0.01], [x + sd * 0.035, y - 0.09, z + q * 0.035], [x + sd * 0.03, y - 0.2, z + q * 0.055]], u => 0.024 * roundEnd(u, 0.1, 0.08), 12, 10, [0.35, 1]), BD, 'head');
+          });
+          G.add('felt', rBall(x + sd * 0.02, y, z, 0.026, 0.028, 0.026, 0, 0, 0, 12, 9), BD, 'head');
+        });
+        // Atkı ve sallanan püsküllü ucu
+        scarf(0.955, 0.155, 0.056, RE, null, 1);
+        const sf = rTube([[0.07, 0.96, 0.19], [0.105, 0.9, 0.285], [0.125, 0.78, 0.365], [0.13, 0.66, 0.4], [0.128, 0.55, 0.4]], u => (0.05 + 0.012 * u) * roundEnd(u, 0.1, 0.05), 22, 12, [1.1, 0.42]), sq = sf.userData.s;
+        G.add('felt', sf, RE, (v, i) => { const k = sstep(0.1, 0.45, sq[i]); return [['spine', 1 - k], ['scf', k]]; });
+        for (let i = 0; i < 6; i++) G.add('felt', rTube([[0.078 + i * 0.02, 0.56, 0.4], [0.075 + i * 0.021, 0.505, 0.403]], u => 0.0095 * roundEnd(u, 0.1, 0.3), 4, 6), RE, 'scf');
+        // Deri çanta
+        const bagM = new THREE.Matrix4().makeRotationY(-0.72).setPosition(-0.27, 0.45, 0.25), part = (g, c) => { g.applyMatrix4(bagM); G.add('felt', g.index ? g : g, c, 'bag'); };
+        part(roundBox(0.2, 0.15, 0.085, 0.03), BR); { const f = roundBox(0.212, 0.085, 0.1, 0.03); f.translate(0, 0.075, 0.002); part(f, 0x7d5039); }
+        { const f = roundBox(0.034, 0.075, 0.012, 0.005); f.translate(0, 0.045, 0.056); part(f, BD); const b = roundBox(0.044, 0.036, 0.012, 0.005); b.translate(0, 0.052, 0.062); part(b, GO); }
+        G.add('felt', rTube([[-0.3, 0.6, 0.18], [-0.2, 0.68, 0.24], [-0.06, 0.79, 0.24]], () => 0.013, 10, 8, [1, 0.6]), BR, coat);
       } else {
         const CO = 0x8d6149, DK = 0x4c3125, LT = 0xa9795c, SKIN = 0xe2cbb8, SC = 0x384c3e, MO = 0x7b8439;
         G.add('bark', rLathe(D.body, 40, 24, D.bz), DK, bodySkin);
@@ -2524,6 +2657,7 @@
       const flat = pts => { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); return new THREE.ShapeGeometry(sh); };
       const star = flat(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, r = i % 2 ? 0.45 : 1; return [Math.sin(a) * r, Math.cos(a) * r]; }));
       const leaf = flat([[0, -1], [0.42, -0.35], [0.5, 0.15], [0.25, 0.7], [0, 1.1], [-0.25, 0.7], [-0.5, 0.15], [-0.42, -0.35]]);
+      const note = flat([[-0.5, -1.05], [-0.1, -1.1], [0.18, -0.8], [0.18, 0.6], [0.7, 0.2], [0.72, 0.5], [0.18, 1.15], [0.0, 1.15], [0.0, -0.5], [-0.35, -0.48], [-0.65, -0.75]]);
       const ball = new THREE.SphereGeometry(1, 8, 6), needle = new THREE.CylinderGeometry(0.12, 0.05, 2.6, 5), scale = new THREE.SphereGeometry(1, 8, 6); scale.scale(1, 0.28, 0.8);
       const lit = hex => new THREE.MeshBasicMaterial({ color: linHex(hex), side: THREE.DoubleSide });
       const mat = hex => new THREE.MeshStandardMaterial({ color: linHex(hex), roughness: 0.75, side: THREE.DoubleSide });
@@ -2533,7 +2667,8 @@
         takla: { color: 0xd98a4a, parts: [[leaf, mat(0xc8703a), 0.13, 1.6, 6], [leaf, mat(0xb09040), 0.11, 1.6, 6], [ball, lit(0xffa04a), 0.05, -0.6, 0]] },
         palamut: { color: 0xc9b99a, parts: [[ball, lit(0xd8bd86), 0.065, -0.5, 0], [ball, mat(0xb9483c), 0.055, 0.5, 0], [ball, lit(0x93ab62), 0.045, -0.8, 0]] },
         ordek: { color: 0x8fc3d8, parts: [[ball, lit(0x4fa9d0), 0.075, 9, 0], [ball, lit(0x8fd0ea), 0.05, 7, 0], [leaf, mat(0xe3b93f), 0.12, 0.9, 5]] },
-        kozalak: { color: 0x7a5a42, parts: [[needle, mat(0x4f6b3c), 0.13, 3, 7], [scale, mat(0x85593d), 0.12, 6, 7], [ball, lit(0xd99a3c), 0.05, 5, 0]] }
+        kozalak: { color: 0x7a5a42, parts: [[needle, mat(0x4f6b3c), 0.13, 3, 7], [scale, mat(0x85593d), 0.12, 6, 7], [ball, lit(0xd99a3c), 0.05, 5, 0]] },
+        pamuk: { color: 0xd8b48c, parts: [[note, lit(0xd9a53a), 0.13, 0.6, 1.6], [note, lit(0xa8484a), 0.12, 0.5, 1.6], [ball, lit(0xf4ebdd), 0.055, -0.5, 0]] }
       };
     })();
     function fxSpawn(charId, x, y, z, dx, dz, speed, up, life) {
@@ -3493,18 +3628,14 @@
       return list;
     }
 
-    function pickObstacles(size) {
-      const set = OBSTACLE_PRESETS[size], r = Math.random();
-      if (!set || r < 0.25) return [];
-      const list = r < 0.63 ? set.walls : set.pits;
-      return list[Math.floor(Math.random() * list.length)];
+    // O boyutun havuzundan rastgele bir tasarım; aynı boyutta art arda aynısı gelmez
+    const lastDesign = {};
+    function pickDesign(stage) {
+      const pool = ARENA_POOLS[ARENA_STAGES[stage]]; let i;
+      do i = Math.floor(Math.random() * pool.length); while (i === lastDesign[stage]);
+      lastDesign[stage] = i; return { shape: pool[i][0], obstacles: pool[i][1] };
     }
-    // Kare en sık çıkar; şekil raund boyunca aynı kalır
-    function pickShape() {
-      const r = Math.random();
-      return r < 0.5 ? 'kare' : r < 0.68 ? 'kesik' : r < 0.84 ? 'genis' : 'arti';
-    }
-    const shapeFor = (id, stage) => ARENA_SHAPES[stage < SQUARE_FROM && Object.prototype.hasOwnProperty.call(ARENA_SHAPES, id) ? id : 'kare'];
+    const shapeFor = id => ARENA_SHAPES[Object.prototype.hasOwnProperty.call(ARENA_SHAPES, id) ? id : 'kare'];
 
     function startMatchLocal(isAuthoritative = true) {
       state.roundId = 1;
@@ -3523,9 +3654,8 @@
           const ang = (i / state.players.length) * Math.PI * 2;
           p.x = 0; p.z = 0; p.angle = ang;
         });
-        const obstacles = pickObstacles(ARENA_STAGES[0]);
-        const shape = pickShape();
-        const orbs = pickOrbs(0, getAlivePlayers().length, true, obstacles, shapeFor(shape, 0));
+        const { shape, obstacles } = pickDesign(0);
+        const orbs = pickOrbs(0, getAlivePlayers().length, true, obstacles, shapeFor(shape));
         const themeIdx = Math.floor(Math.random() * THEMES.length);
         if (state.mode === 'host') {
           broadcast({ type: 'ROUND_START', roundId: 1, shrinkIdx: 0, isShrink: false, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape });
@@ -3585,7 +3715,7 @@
       state.targetArenaSize = ARENA_STAGES[shrinkIdx];
       state.orbs = orbData || [];
       state.shapeId = shapeId;
-      arenaTgt = shapeFor(shapeId, shrinkIdx);
+      arenaTgt = shapeFor(shapeId);
       if (!isShrink) { state.arenaSize = state.targetArenaSize; Object.assign(arenaCur, arenaTgt); }
       rebuildObstacles(obsList);
       setThemeSmooth(themeIdx);
@@ -4102,7 +4232,6 @@
       const nextRound = state.roundId + 1;
       const isShrink = (fd.outcome === 'miss');
       const nextShrinkIdx = fd.nextShrink;
-      const nextSize = ARENA_STAGES[nextShrinkIdx];
       const isFreshRound = !!fd.resetAll;
 
 
@@ -4112,9 +4241,8 @@
       const starters = getAlivePlayers();
       starters.forEach((p, i) => { p.x = 0; p.z = 0; p.angle = (i / starters.length) * Math.PI * 2; });
 
-      const obstacles = pickObstacles(nextSize);
-      const shape = isFreshRound ? pickShape() : state.shapeId;
-      const orbs = pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape, nextShrinkIdx));
+      const { shape, obstacles } = pickDesign(nextShrinkIdx);
+      const orbs = pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape));
       const themeIdx = isFreshRound ? Math.floor(Math.random() * THEMES.length) : activeThemeIdx;
       const bannerText = fd.outcome === 'elim' ? `${ARENA_STAGES[nextShrinkIdx]}m DEVAM` : (isFreshRound ? 'YENİ RAUND' : '');
       const bannerSub = fd.outcome === 'elim' ? `${getAlivePlayers().length} kişi hayatta · Puan için sona kal!` : '';
@@ -4284,6 +4412,12 @@
         B.earL.rotation.set(-S.x * 0.22, 0, S.x * 0.14 + tw); B.earR.rotation.set(-S.x * 0.22, 0, -S.x * 0.14);
       } else if (id === 'ordek') {
         B.tail1.rotation.set(S.x * 0.3, Math.sin(t * 11) * 0.3 * Math.max(W.vic, Math.max(0, Math.sin(t * 0.6) - 0.8) * 4 * idle) + s * 0.18 * mv, 0); B.tuft.rotation.set(-S.x * 0.6, 0, S.z * 0.6);
+      } else if (id === 'pamuk') {
+        // Saç, atkı ucu ve çanta gövdeyi geriden izler
+        const w = Math.sin(t * 1.5) * 0.035, bk = Math.max(-0.04, S.x * 0.42) + 0.1 * W.run * mv;
+        B.hair1.rotation.set(bk + w * 0.5, 0, S.z * 0.35 + w); B.hair2.rotation.set(bk * 1.1 + W.air * 0.12, 0, S.z * 0.4 + w * 1.4 + s * 0.07 * mv);
+        B.aho.rotation.set(-S.x * 0.6, 0, S.z * 0.7 + w * 2); B.scf.rotation.set(-Math.max(0, -S.x) * 0.4 - Math.abs(s) * 0.16 * mv - W.air * 0.35 - W.run * 0.12, 0, S.z * 0.4 + w + s * 0.1 * mv);
+        B.bag.rotation.set(-Math.abs(s) * 0.14 * mv - W.air * 0.3, 0, S.z * 0.35 - s * 0.12 * mv);
       } else if (id === 'palamut' && !fig.hitAnim) B.hat.rotation.set(-S.x * 0.07, 0, S.z * 0.08);
       return jy;
     }
@@ -4306,6 +4440,7 @@
       else if (fig.charId === 'kozalak') sfx.rattle();
       else if (fig.charId === 'palamut') sfx.pop();
       else if (fig.charId === 'takla') sfx.tumble();
+      else if (fig.charId === 'pamuk') { sfx.lullaby(); flutter(p.x, 1.2, p.z, 0xf0e6d8, 16); for (let i = 0; i < 8; i++) { const a = i * 0.8; fxSpawn('pamuk', p.x, 1.3, p.z, Math.sin(a), Math.cos(a), 1.2, 1.8, 1.3); } }
       else sfx.deflate();
     }
     // Vurulma: önce kemiklerle irkilme (poseRig), sonra karakterin kendi düşüşü
@@ -4332,6 +4467,14 @@
         b.rotation.z = Math.sin(d * 20) * 0.22 * (1 - k);
       } else if (fig.charId === 'takla') {
         tipBack(b, -e * (Math.PI * 2 + 1.45), Math.sin(d * Math.PI) * 1.1 - 0.18 * e);
+      } else if (fig.charId === 'pamuk') {
+        // Başı döner, kendi etrafında savrulur, olduğu yere oturup uyuyakalır
+        const w = Math.min(1, d / 0.6), k = clamp((d - 0.5) / 0.38, 0, 1);
+        fig.root.rotation.y = p.angle + (1 - (1 - w) * (1 - w)) * Math.PI * 4;
+        const q = k * k * (3 - 2 * k); b.position.set(0, -0.34 * q + Math.sin(k * Math.PI) * 0.1, 0); b.rotation.set(0, 0, Math.sin(d * 17) * 0.14 * (1 - k));
+        ['L', 'R'].forEach((s, i) => { B['leg' + s].rotation.set(-1.42 * q, (i ? 0.22 : -0.22) * q, 0); });
+        B.head.rotation.set(0.32 * q, 0, 0.16 * q); B.spine.rotation.x = 0.1 * q;
+        ['L', 'R'].forEach((s, i) => { const r = B['sho' + s].rotation; r.x = lerp(r.x, i ? -1.05 : -0.45, q); r.z = lerp(r.z, i ? 0.5 : -0.5, q); });
       } else {
         // Peekaboo: balon gibi söner, filizi havada süzülüp geri konar
         const sy = 1 - 0.66 * e, sx = 1 + 0.3 * e, st = B.stem;
@@ -4359,6 +4502,11 @@
       } else if (fig.charId === 'kozalak') {
         b.rotation.y = Math.sin(beat) * 0.6 * w; B.head.rotation.y = -Math.sin(beat) * 0.5 * w; b.position.y = hop * 0.12 * w;
         B.legL.rotation.x = Math.max(0, Math.sin(beat)) * -0.8 * w; B.legR.rotation.x = Math.max(0, -Math.sin(beat)) * -0.8 * w;
+      } else if (fig.charId === 'pamuk') {
+        // Sekerek döner: çoğunlukla öne dönük, arada bir tam tur
+        const c = (t * 0.32) % 1; fig.root.rotation.y = p.angle + (Math.sin(beat * 0.5) * 0.3 + Math.PI * 2 * sstep(0.7, 0.96, c)) * w;
+        b.position.y = hop * 0.22 * w; b.rotation.z = Math.sin(beat) * 0.08 * w; B.head.rotation.z = -Math.sin(beat) * 0.14 * w;
+        B.legL.rotation.x = Math.max(0, Math.sin(beat)) * 0.75 * w; B.legR.rotation.x = Math.max(0, -Math.sin(beat)) * 0.75 * w;
       } else {
         const sq = 1 + (hop * 0.24 - 0.14) * w; b.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
         b.position.y = hop * 0.5 * w; b.rotation.z = Math.sin(beat) * 0.12 * w;
@@ -4465,11 +4613,16 @@
       });
 
       // Arena küçülme (sadece fark varsa güncelle)
-      if (Math.abs(state.arenaSize - state.targetArenaSize) > 0.002 || arenaCur.c !== arenaTgt.c || arenaCur.kz !== arenaTgt.kz) {
+      if (Math.abs(state.arenaSize - state.targetArenaSize) > 0.002 || arenaCur.c !== arenaTgt.c || arenaCur.rd !== arenaTgt.rd || arenaCur.kz !== arenaTgt.kz) {
         const q = Math.min(1, dt * 4.2);
         state.arenaSize = lerp(state.arenaSize, state.targetArenaSize, q);
-        arenaCur.c = lerp(arenaCur.c, arenaTgt.c, q); arenaCur.kz = lerp(arenaCur.kz, arenaTgt.kz, q);
-        if (Math.abs(arenaCur.c - arenaTgt.c) + Math.abs(arenaCur.kz - arenaTgt.kz) < 0.004) Object.assign(arenaCur, arenaTgt);
+        // Köşe türü değişiyorsa (kesik, girintili, yuvarlak) önce düz kareye iner, sonra yenisi açılır
+        const A = arenaCur, T = arenaTgt;
+        if ((A.c > 0 && T.rd > 0) || (A.rd > 0 && T.c > 0) || (A.c > 0 && T.c > 0 && A.notch !== T.notch)) {
+          const k = Math.min(1, dt * 9); A.c = lerp(A.c, 0, k); A.rd = lerp(A.rd, 0, k); if (A.c + A.rd < 0.012) A.c = A.rd = 0;
+        } else { if (!A.c) A.notch = T.notch; A.c = lerp(A.c, T.c, q); A.rd = lerp(A.rd, T.rd, q); }
+        A.kz = lerp(A.kz, T.kz, q);
+        if (Math.abs(A.c - T.c) + Math.abs(A.kz - T.kz) + Math.abs(A.rd - T.rd) < 0.004 && (A.notch === T.notch || !T.c)) Object.assign(arenaCur, arenaTgt);
         updateArenaMeshes(state.arenaSize);
       }
 
