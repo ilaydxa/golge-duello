@@ -838,7 +838,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v24-';
+    const PEER_PREFIX = 'golge-duello-3d-v25-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3058,7 +3058,7 @@
     /* =========================================================================
        7. NİŞAN ÇİZGİLERİ, MERMİLER, RAYCAST & PARÇACIKLAR
        ========================================================================= */
-    const MAX_DASH = 420, dashGeo = new THREE.BoxGeometry(0.11, 0.04, 1), dashDummy = new THREE.Object3D();
+    const MAX_DASH = 700, dashGeo = new THREE.BoxGeometry(0.11, 0.04, 1), dashDummy = new THREE.Object3D();
     function createAimLine(hex) {
       const grp = new THREE.Group(), mat = matOpaque(hex, { rawMap: true, roughness: 0.82 });
       const dash = new THREE.InstancedMesh(dashGeo, mat, MAX_DASH); dash.count = 0; dash.frustumCulled = false; grp.add(dash);
@@ -3643,8 +3643,10 @@
     const headOf = () => playPhase() && funIs('koca') ? 2.0 : 1;
     const hitR = p => HIT_RADIUS * (funIs('koca') ? 1.25 : sizeOf(p));
     const muzzleY = () => MUZZLE_Y * (funIs('minik') ? 0.6 : 1);
-    const FAN3 = [0, -0.24, 0.24], FAN5 = [0, -0.22, 0.22, -0.44, 0.44];
-    const barrels = p => funIs('cift') ? [0, Math.PI] : funIs('catal') ? FAN3 : isBoss(p) ? (bossMad() ? FAN5 : FAN3) : [0];
+    const FAN3 = [0, -0.24, 0.24];
+    // Boss her can kaybettiğinde iki mermi daha atar: 3, 5, en fazla 7
+    const bossFan = hp => { const n = Math.min(3, 1 + Math.max(0, state.fun.max - hp)), w = n === 1 ? FAN3[2] : 0.22; return Array.from({ length: n * 2 + 1 }, (_, i) => (i % 2 ? -1 : 1) * Math.ceil(i / 2) * w); }; // ortadaki hep ilk
+    const barrels = p => funIs('cift') ? [0, Math.PI] : funIs('catal') ? FAN3 : isBoss(p) ? bossFan(state.fun.hp) : [0];
     const OWN_GUN = ['fuze', 'pinpon', 'cift', 'catal', 'miknatis'];
     const upNow = p => !p.upgrade || !playPhase() ? p.upgrade : funIs('patates') ? null : OWN_GUN.includes(funId()) && p.upgrade !== 'vest' ? null : p.upgrade;
     const bounces = p => upNow(p) === 'bounce' || funIs('pinpon');
@@ -5385,7 +5387,7 @@
         const w = state.players.find(p => p.id === winnerId);
         summaryText = `${w ? sideName(w) : 'Kazanan'} ${bossDead ? 'son vuruşu yaptı · ' : ''}+${pts} puan aldı!`;
       } else if (outcome === 'elim') {
-        summaryText = (eliminatedNames.length ? `${eliminatedNames.join(', ')} elendi · Aynı boyutta devam` : '') + (bossHit ? `${eliminatedNames.length ? ' · ' : ''}Boss'un ${bossHp} canı kaldı${bossHp <= state.fun.max / 2 ? ', öfkelendi!' : ''}` : '');
+        summaryText = (eliminatedNames.length ? `${eliminatedNames.join(', ')} elendi · Aynı boyutta devam` : '') + (bossHit ? `${eliminatedNames.length ? ' · ' : ''}Boss'un ${bossHp} canı kaldı${bossFan(bossHp).length > bossFan(state.fun.hp).length ? `, artık ${bossFan(bossHp).length} mermi atıyor!` : ''}` : '');
       } else if (outcome === 'cancel') {
         summaryText = deadHeat ? 'Aynı anda vurdunuz — alan aynı' : 'Çelik Yelek isabeti savuşturdu!';
       }
