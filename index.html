@@ -838,7 +838,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v21-';
+    const PEER_PREFIX = 'golge-duello-3d-v22-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3367,7 +3367,7 @@
       const T = baseTiming();
       if (funIs('patates') && num(state.fun.t) > 0) T.stealth *= clamp(num(state.fun.t), 0.8, 1.4); // patlama anı her tur başka, sayılamaz
       if (funIs('acele')) T.stealth = state.fastMode ? 2.4 : 3;
-      if (REVEAL_EVENT.includes(funId())) T.reveal += 1.7; // önce herkes görünür, sonra yerler/duvarlar değişir
+      if (REVEAL_EVENT.includes(funId())) T.reveal += funIs('deprem') ? 2.4 : 1.7; // önce herkes görünür, sonra yerler/duvarlar değişir
       return T;
     }
     function baseTiming() {
@@ -3625,7 +3625,7 @@
       patates: { t: '💣 Sıcak Patates', d: 'Bomba kimde patlarsa o elenir. Dokununca bulaşır!', no: 1, max: 5 },
       miknatis: { t: '🧲 Mıknatıs', d: 'Mermiler yakınından geçtiği kişiye kıvrılır', no: 1 },
       dilek: { t: '🌠 Son Dilek', d: 'Vurulan, düşerken rastgele iki mermi atar!', no: 1 },
-      deprem: { t: '🌋 Deprem', d: 'Ateşten önce duvarlar yer değiştirecek!', max: 4 },
+      deprem: { t: '🌋 Deprem', d: 'Ateşten hemen önce duvarlar kayacak, siperine güvenme!', max: 4 },
       disko: { t: '🕺 Disko', d: 'Önce dans, sonra saklan! Mermi yerine lazer var' },
       korku: { t: 'Sürpriz!', d: '' },
       boss: { t: '👑 BOSS GELDİ!', d: '', no: 1 }
@@ -3757,20 +3757,45 @@
       const al = getAlivePlayers(), to = {};
       if (funIs('yer')) { const o = al.slice(); for (let n = o.length - 1; n > 0; n--) { const j = Math.floor(Math.random() * (n + 1)); [o[n], o[j]] = [o[j], o[n]]; } o.forEach((p, i) => { const q = o[(i + 1) % o.length]; to[p.id] = [q.x, q.z]; }); return { to }; }
       if (!funIs('deprem')) return null;
-      const key = l => JSON.stringify(l.map(o => [o.x, o.z, o.w, o.d])), now = key(activeObstacles), pool = ARENA_POOLS[ARENA_STAGES[state.shrinkIdx]];
-      let c = pool.filter(d => d[0] === state.shapeId && d[1].length && key(d[1]) !== now).map(d => d[1]);
-      if (!c.length && activeObstacles.length) c = [activeObstacles.map(o => Object.assign({}, o, { x: o.z, z: o.x, w: o.d, d: o.w }))];
-      if (!c.length) return null;
-      const obs = c[Math.floor(Math.random() * c.length)], old = activeObstacles; activeObstacles = obs;
-      al.forEach(p => { let q = { x: p.x, z: p.z }; for (let i = 0; i < 4; i++) { q = resolveObstacleCollision(q.x, q.z, PLAYER_RADIUS); q = keepInside(q.x, q.z, state.targetArenaSize, arenaTgt); } to[p.id] = [q.x, q.z]; });
+      // Her duvara yeni yer: belirgin uzakta, sahanın içinde, yolu üstünde oyuncu ya da başka duvar olmadan
+      const S = state.targetArenaSize, R = Math.random, obs = [];
+      const near = (o, x, z, pad) => Math.abs(x - o.x) < o.w / 2 + pad && Math.abs(z - o.z) < o.d / 2 + pad;
+      const hits = (a, b, pad) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + pad && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + pad;
+      activeObstacles.forEach((o, i) => {
+        let best = null, score = -1e9;
+        for (let n = 0; n < 260; n++) {
+          const t = R() < 0.5 ? 1 : 0, c = { x: (R() - 0.5) * S, z: (R() - 0.5) * S, w: t ? o.d : o.w, d: t ? o.w : o.d, t };
+          if (![[1, 1], [1, -1], [-1, 1], [-1, -1]].every(q => isInside(c.x + q[0] * c.w / 2, c.z + q[1] * c.d / 2, S, arenaTgt, 0.35))) continue;
+          if (obs.some(b => hits(b, c, 1.1))) continue;
+          const far = Math.hypot(c.x - o.x, c.z - o.z); if (far < S * 0.2) continue;
+          let bad = 0;
+          for (let k = 0; k <= 12; k++) { const m = quakeAt(o, c, k / 12); if (al.some(p => near(m, p.x, p.z, PLAYER_RADIUS * 0.8))) bad++; if (obs.some((b, j) => hits(m, quakeAt(activeObstacles[j], b, k / 12), 0.05))) bad += 0.5; }
+          const v = Math.min(far, S * 0.5) - bad * 4; if (v > score) { score = v; best = c; }
+          if (!bad && n > 40) break;
+        }
+        obs.push(best || { x: -o.x, z: -o.z, w: o.w, d: o.d, t: 0 });
+      });
+      const old = activeObstacles; activeObstacles = obs;
+      al.forEach(p => { let q = { x: p.x, z: p.z }; for (let i = 0; i < 4; i++) { q = resolveObstacleCollision(q.x, q.z, PLAYER_RADIUS); q = keepInside(q.x, q.z, S, arenaTgt); } to[p.id] = [q.x, q.z]; });
       activeObstacles = old; return { to, obs };
     }
+    // Kayan duvarın k anındaki yeri (0 eski, 1 yeni)
+    const quakeAt = (a, b, k) => ({ x: lerp(a.x, num(b.x), k), z: lerp(a.z, num(b.z), k), w: k < 0.5 ? a.w : num(b.w), d: k < 0.5 ? a.d : num(b.d) });
     function stepEvent(el) {
       const e = state.ev; if (!e) return;
-      if (el > 1.05 && !e.on) { e.on = true; e.from = {}; getAlivePlayers().forEach(p => { e.from[p.id] = [p.x, p.z]; }); topBanner(e.obs ? '🌋 DEPREM!' : '🔀 YERLER DEĞİŞİYOR!', e.obs ? 'Duvarlar kayıyor' : 'Nişanın sende, yerin başkasında', 1300); sfx.slowWhoosh(); if (e.obs) { shake = 1.1; sfx.boom(); } }
+      if (el > 1.05 && !e.on) { e.on = true; e.from = {}; getAlivePlayers().forEach(p => { e.from[p.id] = [p.x, p.z]; }); topBanner(e.obs ? '🌋 DEPREM!' : '🔀 YERLER DEĞİŞİYOR!', e.obs ? 'Duvarlar kayıyor' : 'Nişanın sende, yerin başkasında', 1300); sfx.slowWhoosh(); if (e.obs) { e.old = activeObstacles; shake = 1.5; sfx.boom(); } }
       if (!e.on) return;
-      if (e.obs && el > 1.4 && !e.built) { e.built = true; rebuildObstacles(e.obs); e.obs.forEach(o => { for (let i = 0; i < 7; i++) fxSmoke(o.x + (Math.random() - 0.5) * o.w, o.z + (Math.random() - 0.5) * o.d, 1.6, 0.8, 0.4); }); }
-      const k = clamp((el - 1.15) / 0.85, 0, 1), q = k * k * (3 - 2 * k);
+      const k = clamp((el - 1.15) / (e.obs ? 1.2 : 0.85), 0, 1), q = k * k * (3 - 2 * k);
+      if (e.obs && !e.built) { // duvarlar gözünün önünde kayar, nişan çizgileri de onlara göre değişir
+        const puff = el - (e.puff || 0) > 0.07; if (puff) e.puff = el;
+        activeObstacles = e.old.map((o, i) => {
+          const b = e.obs[i] || o, m = quakeAt(o, b, q), jit = k > 0 && k < 1 ? 0.05 : 0;
+          [0, 1].forEach(n => { const g = obstacleMeshes[i * 2 + n]; if (g) { g.position.x = m.x + (Math.random() - 0.5) * jit; g.position.z = m.z + (Math.random() - 0.5) * jit; g.rotation.y = b.t ? q * Math.PI / 2 : 0; } });
+          if (puff && k > 0 && k < 1) fxSmoke(m.x + (Math.random() - 0.5) * m.w, m.z + (Math.random() - 0.5) * m.d, 1.2, 0.7, 0.35);
+          return m;
+        });
+        if (k >= 1) { e.built = true; rebuildObstacles(e.obs.map(o => ({ x: num(o.x), z: num(o.z), w: num(o.w), d: num(o.d) }))); shake = Math.max(shake, 0.35); }
+      }
       getAlivePlayers().forEach(p => { const a = e.from[p.id], b = e.to[p.id]; if (a && b) { p.x = lerp(a[0], num(b[0]), q); p.z = lerp(a[1], num(b[1]), q); } });
     }
     // Her karede: karanlık maske, baş aşağı kamera, taç, bomba, rüzgâr
@@ -4742,8 +4767,12 @@
 
     // O boyutun havuzundan rastgele bir tasarım; aynı boyutta art arda aynısı gelmez
     const lastDesign = {};
-    function pickDesign(stage) {
+    function pickDesign(stage, fun = null) {
       const pool = ARENA_POOLS[ARENA_STAGES[stage]]; let i;
+      if (fun && fun.id === 'deprem') {
+        const w = pool.filter(d => d[1].length && d[1].every(o => !o.pit)), S = ARENA_STAGES[stage], d = w[Math.floor(Math.random() * w.length)] || ['kare', pairX(wall, S * 0.2, S * 0.06, S * 0.17)];
+        return { shape: d[0], obstacles: d[1] };
+      }
       do i = Math.floor(Math.random() * pool.length); while (i === lastDesign[stage]);
       lastDesign[stage] = i; return { shape: pool[i][0], obstacles: pool[i][1] };
     }
@@ -4767,8 +4796,8 @@
           const ang = (i / state.players.length) * Math.PI * 2;
           p.x = 0; p.z = 0; p.angle = ang;
         });
-        const { shape, obstacles } = pickDesign(0);
         state.fun = null; const fun = pickFun(0, true);
+        const { shape, obstacles } = pickDesign(0, fun);
         const orbs = fun && FUN[fun.id].no ? [] : pickOrbs(0, getAlivePlayers().length, true, obstacles, shapeFor(shape), fun);
         const themeIdx = Math.floor(Math.random() * THEMES.length);
         if (state.mode === 'host') {
@@ -4895,6 +4924,7 @@
           const b = state.players.find(p => p.id === f.boss);
           showBanner(FUN[f.id].t, f.id !== 'boss' ? FUN[f.id].d : f.boss === state.myId ? `Boss sensin! ${f.max} canın var, herkesi ele` : `${b ? b.name : 'Boss'} dev boss oldu. Hepiniz ona karşı!`, intro * 1000);
           if (f.id === 'boss') sfx.boom(); else sfx.pop();
+          if (f.id === 'deprem') { shake = 0.8; sfx._tone(62, 36, 0.7, 'sine', 0.09); }
         }
       } else {
         hideOrbs();
@@ -5770,8 +5800,8 @@
       const starters = getAlivePlayers();
       starters.forEach((p, i) => { p.x = 0; p.z = 0; p.angle = (i / starters.length) * Math.PI * 2; });
 
-      const { shape, obstacles } = pickDesign(nextShrinkIdx);
       const fun = pickFun(nextShrinkIdx, isFreshRound);
+      const { shape, obstacles } = pickDesign(nextShrinkIdx, fun);
       const orbs = fun && FUN[fun.id].no ? [] : pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape), fun);
       const themeIdx = isFreshRound ? Math.floor(Math.random() * THEMES.length) : activeThemeIdx;
       const bannerText = fd.outcome === 'elim' ? `${ARENA_STAGES[nextShrinkIdx]}m DEVAM` : (isFreshRound ? 'YENİ RAUND' : '');
