@@ -1079,6 +1079,19 @@
         else if (c === 'pamuk') { this._tone(784, 784, 0.1, 'triangle', 0.08, 0.02); this._tone(1047, 1047, 0.14, 'triangle', 0.07, 0.1); }
         else if (c === 'kozalak') { for (let i = 0; i < 3; i++) this._tone(420 - i * 60, 210, 0.05, 'square', 0.045, 0.03 + i * 0.05); }
       }
+      // Yumuşak karakter sesi: perde eğrisi [saniye, Hz]; tizleri süzülür, yavaş açılıp yavaş söner ki kulak tırmalamasın
+      _soft(pitch, vol, at, o = {}) {
+        const c = this.ctx, t = c.currentTime + at, dur = pitch[pitch.length - 1][0], att = o.att || 0.03;
+        const osc = c.createOscillator(), env = c.createGain(), lp = c.createBiquadFilter(), lp2 = c.createBiquadFilter();
+        osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(pitch[0][1], t);
+        pitch.slice(1).forEach(([d, f]) => osc.frequency.exponentialRampToValueAtTime(f, t + d));
+        [lp, lp2].forEach(q => { q.type = 'lowpass'; q.frequency.value = o.lp || 1800; q.Q.value = 0.5; });
+        if (o.vib) { const l = c.createOscillator(), g = c.createGain(); l.frequency.value = o.vib[0]; g.gain.value = o.vib[1]; l.connect(g).connect(osc.frequency); l.start(t); l.stop(t + dur + 0.1); }
+        env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(vol, t + att);
+        env.gain.setValueAtTime(vol, t + Math.max(att, dur * 0.5)); env.gain.setTargetAtTime(0, t + Math.max(att, dur * 0.5), dur * 0.17);
+        osc.connect(lp).connect(lp2).connect(env).connect(c.destination);
+        osc.start(t); osc.stop(t + dur + 0.25);
+      }
       // Hayvan/insan sesi: perde eğrisi [saniye, Hz], ağız boşluğu süzgeçleri [Hz, Hz(son), keskinlik, güç]
       _sing(type, pitch, forms, vol, at = 0, o = {}) {
         const c = this.ctx, t = c.currentTime + at, dur = pitch[pitch.length - 1][0], osc = c.createOscillator(), env = c.createGain();
@@ -1108,28 +1121,27 @@
       // Karakterlerin kendi sesi: rakibini eleyince, maçı kazanınca ve lobide karaktere tıklayınca çıkar
       voice(c, vol = 1, at = 0.03) {
         if (this.muted || !this.ctx) return;
-        const r = 0.96 + Math.random() * 0.08, P = l => l.map(([d, f]) => [d, f * r]); // her seferinde çok az farklı
-        vol *= 0.33; // genel karakter sesi yüksekliği
-        if (c === 'peekaboo') [0, 0.17].forEach((d, i) => // vik vik!
-          this._sing('sawtooth', P([[0, 760], [0.05, 1500 + i * 220], [0.13, 980]]), [[1500, 1900, 3, 1], [3000, 3300, 5, 0.6]], 0.28 * vol, at + d));
-        else if (c === 'takla') // krkrkrkr
-          this._sing('sawtooth', P([[0, 210], [0.2, 285], [0.5, 190]]), [[750, 620, 2, 1], [1900, 1500, 3, 0.7]], 0.42 * vol, at, { rr: 25, breath: 0.35 });
-        else if (c === 'palamut') // tek, yuvarlak bir vik
-          this._sing('triangle', P([[0, 520], [0.07, 1120], [0.2, 700]]), [[900, 1200, 1.2, 1]], 0.22 * vol, at);
+        const r = 0.97 + Math.random() * 0.06, P = l => l.map(([d, f]) => [d, f * r]); // her seferinde çok az farklı
+        if (c === 'peekaboo') { // vik vik
+          this._soft(P([[0, 680], [0.06, 1080], [0.14, 820]]), 0.05 * vol, at, { att: 0.02 });
+          this._soft(P([[0, 740], [0.06, 1200], [0.16, 880]]), 0.05 * vol, at + 0.18, { att: 0.02 });
+        } else if (c === 'takla') { // yumuşak, kısa iki tilki sesi
+          this._soft(P([[0, 380], [0.06, 560], [0.15, 430]]), 0.085 * vol, at, { type: 'triangle', lp: 1100, att: 0.025 });
+          this._soft(P([[0, 430], [0.07, 640], [0.2, 450]]), 0.075 * vol, at + 0.19, { type: 'triangle', lp: 1100, att: 0.025 });
+        } else if (c === 'palamut') // tek, yuvarlak bir vik
+          this._soft(P([[0, 470], [0.08, 820], [0.2, 600]]), 0.055 * vol, at, { att: 0.025 });
         else if (c === 'ordek') [0, 0.2].forEach((d, i) => // vak vak
-          this._sing('sawtooth', P([[0, 250], [0.04, 330 - i * 25], [0.16, 215]]), [[1050, 900, 4, 1], [2300, 2000, 5, 0.8]], 0.55 * vol, at + d, { breath: 0.12 }));
-        else if (c === 'kozalak') { // çıtır çıtır
-          let t = 0;
-          for (let i = 0; i < 11; i++) {
-            const ct = this.ctx, w = ct.currentTime + at + t, b = ct.createBiquadFilter(), g = ct.createGain(), len = 0.012 + Math.random() * 0.02;
-            b.type = 'bandpass'; b.frequency.value = 1400 + Math.random() * 3200; b.Q.value = 1.6;
-            g.gain.setValueAtTime((0.5 + Math.random() * 0.45) * vol, w); g.gain.exponentialRampToValueAtTime(0.0001, w + len);
-            this._noise(w, len + 0.01).connect(b).connect(g).connect(ct.destination);
-            t += 0.018 + Math.random() * 0.05;
+          this._sing('sawtooth', P([[0, 250], [0.04, 330 - i * 25], [0.16, 215]]), [[1050, 900, 4, 1], [2300, 2000, 5, 0.8]], 0.18 * vol, at + d, { breath: 0.12 }));
+        else if (c === 'kozalak') { // hafif çıtırtı
+          for (let i = 0, t = 0; i < 7; i++, t += 0.04 + Math.random() * 0.045) {
+            const x = this.ctx, w = x.currentTime + at + t, b = x.createBiquadFilter(), g = x.createGain();
+            b.type = 'bandpass'; b.frequency.value = 700 + Math.random() * 900; b.Q.value = 1.4;
+            g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime((0.12 + Math.random() * 0.08) * vol, w + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, w + 0.035);
+            this._noise(w, 0.045).connect(b).connect(g).connect(x.destination);
           }
-        } else if (c === 'pamuk') { // ince bir kız sesi: "ha-hey!"
-          this._sing('sawtooth', P([[0, 400], [0.05, 440], [0.13, 415]]), [[900, 850, 5, 1], [1450, 1700, 7, 0.6], [3100, 3100, 8, 0.25]], 0.34 * vol, at, { att: 0.03, breath: 0.16 });
-          this._sing('sawtooth', P([[0, 470], [0.09, 590], [0.32, 500]]), [[640, 400, 5, 1], [2150, 2750, 8, 0.6], [3300, 3500, 8, 0.25]], 0.34 * vol, at + 0.16, { att: 0.03, breath: 0.1, vib: [6, 9] });
+        } else if (c === 'pamuk') { // ince, nazik bir mırıldanma: "hm-hmm"
+          this._soft(P([[0, 640], [0.08, 660], [0.17, 655]]), 0.042 * vol, at, { att: 0.05, lp: 1500 });
+          this._soft(P([[0, 800], [0.12, 880], [0.42, 870]]), 0.045 * vol, at + 0.19, { att: 0.07, lp: 1500, vib: [5, 7] });
         }
       }
       win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this._tone(f, f, 0.34, 'triangle', 0.12, i * 0.11)); }
@@ -3017,6 +3029,25 @@
       });
       const gv = document.getElementById('guestFastModeVal');
       if (gv) gv.textContent = state.fastMode ? 'Hızlı ⚡' : 'Normal';
+    }
+
+    // Ad ve karakter bu tarayıcıda saklanır, sekme kapansa da hatırlanır
+    function saveProfile() {
+      try {
+        const n = sanitizeName(document.getElementById('nicknameInput').value, '');
+        if (n) localStorage.setItem('gd_nick', n); else localStorage.removeItem('gd_nick');
+        localStorage.setItem('gd_char', state.myChar);
+      } catch (e) {}
+    }
+    function loadProfile() {
+      try {
+        const n = sanitizeName(localStorage.getItem('gd_nick'), ''), c = localStorage.getItem('gd_char');
+        if (n) document.getElementById('nicknameInput').value = n;
+        if (CHAR_IDS.includes(c)) state.myChar = c;
+      } catch (e) {}
+      document.querySelectorAll('.char-pill').forEach(b => b.classList.toggle('active', b.dataset.char === state.myChar));
+      document.querySelectorAll('.lchar-pill').forEach(b => b.classList.toggle('active', b.dataset.lchar === state.myChar));
+      refreshPreview();
     }
 
     let previewFig = null;
@@ -5596,7 +5627,8 @@
         state.myChar = btn.dataset.char;
         document.querySelectorAll('.char-pill').forEach(b => b.classList.toggle('active', b === btn));
         document.querySelectorAll('.lchar-pill').forEach(b => b.classList.toggle('active', b.dataset.lchar === state.myChar));
-        refreshPreview(); pickVoice(state.myChar);
+        refreshPreview(); pickVoice(state.myChar); saveProfile();
+        playPreview(previewFig, 'waveR'); // seçilince el sallar
       });
     });
 
@@ -5607,7 +5639,8 @@
       const lo = at(0), hi = at(1.9), h = Math.abs(lo[1] - hi[1]);
       return e.clientY > hi[1] - h * 0.05 && e.clientY < lo[1] + h * 0.1 && Math.abs(e.clientX - (lo[0] + hi[0]) / 2) < h * 0.45;
     };
-    canvas.addEventListener('pointerdown', (e) => { if (onMenuFig(e)) pickVoice(state.myChar); });
+    canvas.addEventListener('pointerdown', (e) => { if (onMenuFig(e)) { pickVoice(state.myChar); if (!previewFig.pv || !previewFig.pv.act) playPreview(previewFig, 'waveR'); } });
+    document.getElementById('nicknameInput').addEventListener('input', saveProfile);
     canvas.addEventListener('pointermove', (e) => { const c = onMenuFig(e) ? 'pointer' : ''; if (canvas.style.cursor !== c) canvas.style.cursor = c; });
 
     document.querySelectorAll('.lchar-pill').forEach(btn => {
@@ -5618,7 +5651,7 @@
         document.querySelectorAll('.char-pill').forEach(b => b.classList.toggle('active', b.dataset.char === state.myChar));
         const me = getMe();
         if (me) me.char = state.myChar;
-        refreshPreview(); pickVoice(state.myChar);
+        refreshPreview(); pickVoice(state.myChar); saveProfile();
         if (state.mode === 'host') { broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize }); renderLobbySlots(); }
         else if (state.mode === 'guest') { sendTo(guestConn, { type: 'CHAR_UPDATE', char: state.myChar }); }
       });
@@ -5641,7 +5674,7 @@
       box.value = val;
       if (val === state.myName) return;
       state.myName = val;
-      document.getElementById('nicknameInput').value = val;
+      document.getElementById('nicknameInput').value = val; saveProfile();
       const me = getMe();
       if (me) me.name = val;
       if (state.mode === 'host') {
@@ -5765,6 +5798,7 @@
       try {
         if (localStorage.getItem('gd_dark_mode') === '1') applyTheme(true);
       } catch (e) {}
+      loadProfile();
       updateWinScoreUI();
       updateFastModeUI();
       applyFittedCameraInstant(ARENA_STAGES[0]);
