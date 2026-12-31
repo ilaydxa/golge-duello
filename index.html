@@ -255,6 +255,10 @@
       82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
       100% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
     }
+    .banner-slim { display: flex; align-items: center; gap: 9px; padding: 3px 13px; border-radius: 999px; }
+    .banner-slim.hidden { display: none; }
+    .banner-slim #bannerTitle { font-size: 13px; white-space: nowrap; }
+    .banner-slim #bannerSub { margin: 0; text-transform: none; letter-spacing: 0; font-size: 11.5px; }
     .banner-anim { animation: bannerPop 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
     @keyframes reactFloat {
@@ -355,6 +359,9 @@
   <div id="nameTagsLayer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
   <div id="reactionFeed" class="fixed right-[78px] top-1/2 -translate-y-1/2 z-30 pointer-events-none flex flex-col items-end gap-1.5 w-48"></div>
 
+  <div id="darkMask" style="position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;display:none"></div>
+  <div id="bombEdge" style="position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;box-shadow:inset 0 0 11vmin 2.5vmin rgba(226,38,28,.95)"></div>
+  <div id="funFlash" style="position:fixed;inset:0;z-index:6;pointer-events:none;background:#fff;opacity:0"></div>
   <div id="duelUi" class="hidden"><div id="duelCount"></div><div id="duelHint"></div></div>
   <div id="lbTop" class="letterbox top"></div>
   <div id="lbBot" class="letterbox bottom"></div>
@@ -445,6 +452,7 @@
           <div id="hudGoalBadge" class="glass-card rounded-full px-2.5 py-0.5 text-[9.5px] font-extrabold text-[#7a6957] font-mono-num">
             Hedef: 3 puan
           </div>
+          <div id="funChip" class="hidden glass-card rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#c45742]"></div>
           <div id="hudLockedCount" class="hidden glass-card rounded-full px-2.5 py-0.5 text-[9.5px] font-extrabold text-[#2e2924] font-mono-num">
             0/2 hazır
           </div>
@@ -618,6 +626,10 @@
           <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Oyun hızı</span>
           <button id="btnFastLobby" class="fast-toggle seg-btn rounded-lg px-2.5 py-0.5 text-[10px] font-extrabold">Normal</button>
         </div>
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Eğlence modu</span>
+          <button class="fun-toggle seg-btn rounded-lg px-2.5 py-0.5 text-[10px] font-extrabold">Kapalı</button>
+        </div>
         <div class="flex flex-col gap-2 pt-0.5">
           <button id="btnCreateRoom" class="btn-terra w-full rounded-xl py-2.5 px-4 text-sm font-extrabold">
             Oda Kur
@@ -739,10 +751,14 @@
             <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Oyun hızı</span>
             <button id="btnFastHost" class="fast-toggle seg-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold">Normal</button>
           </div>
+          <div class="flex items-center justify-between">
+          <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7a6957]">Eğlence modu</span>
+          <button class="fun-toggle seg-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold">Kapalı</button>
+        </div>
         </div>
 
         <div id="guestWinScoreInfo" class="hidden mt-2.5 text-center text-[11px] font-bold text-[#6e6052]">
-          Mod: <span id="guestModeVal" class="text-[#2e2924]">Tek</span> · Bitiş: <span id="guestWinScoreVal" class="font-mono-num text-[#2e2924]">3</span> puan · Hız: <span id="guestFastModeVal" class="text-[#2e2924]">Normal</span>
+          Mod: <span id="guestModeVal" class="text-[#2e2924]">Tek</span> · Bitiş: <span id="guestWinScoreVal" class="font-mono-num text-[#2e2924]">3</span> puan · Hız: <span id="guestFastModeVal" class="text-[#2e2924]">Normal</span> · Eğlence: <span id="guestFunVal" class="text-[#2e2924]">Kapalı</span>
         </div>
 
         <button id="btnStartOnlineMatch" disabled class="hidden btn-sage w-full mt-3 rounded-xl py-2.5 text-sm font-extrabold opacity-45 cursor-not-allowed">
@@ -813,7 +829,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v18-';
+    const PEER_PREFIX = 'golge-duello-3d-v19-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3033,7 +3049,7 @@
     /* =========================================================================
        7. NİŞAN ÇİZGİLERİ, MERMİLER, RAYCAST & PARÇACIKLAR
        ========================================================================= */
-    const MAX_DASH = 96, dashGeo = new THREE.BoxGeometry(0.11, 0.04, 1), dashDummy = new THREE.Object3D();
+    const MAX_DASH = 420, dashGeo = new THREE.BoxGeometry(0.11, 0.04, 1), dashDummy = new THREE.Object3D();
     function createAimLine(hex) {
       const grp = new THREE.Group(), mat = matOpaque(hex, { rawMap: true, roughness: 0.82 });
       const dash = new THREE.InstancedMesh(dashGeo, mat, MAX_DASH); dash.count = 0; dash.frustumCulled = false; grp.add(dash);
@@ -3168,16 +3184,17 @@
 
     // Çizgiler yol boyunca sabit aralıkla dizilir, duvarda kırpılıp sekmeden sonra kaldığı yerden sürer:
     // nişan hızlı dönse de çizgi sayısı ve aralığı değişmediği için titremez
-    function updateAimLineVis(line, ox, oz, angle, size, locked, baseHex, hasBounce = false) {
+    function updateAimLineVis(line, ox, oz, angle, size, locked, baseHex, hasBounce = false, offs = [0]) {
       line.mat.color.setHex(baseHex).convertSRGBToLinear();
-      const half = size / 2, dx = Math.sin(angle), dz = Math.cos(angle), h1 = rayArena(ox, oz, angle, half);
-      const legs = [{ x: ox, z: oz, dx, dz, a: angle, s0: 0, len: h1.t }];
+      const half = size / 2; let n = 0;
+      offs.forEach((off, oi) => {
+      const ang = angle + off, dx = Math.sin(ang), dz = Math.cos(ang), h1 = rayArena(ox, oz, ang, half);
+      const legs = [{ x: ox, z: oz, dx, dz, a: ang, s0: 0, len: h1.t }];
       if (hasBounce && h1.t > 0.1) {
         const dot = dx * h1.nx + dz * h1.nz, rx = dx - 2 * dot * h1.nx, rz = dz - 2 * dot * h1.nz, a = Math.atan2(rx, rz);
         legs.push({ x: h1.x, z: h1.z, dx: rx, dz: rz, a, s0: h1.t, len: rayArena(h1.x + h1.nx * 0.02, h1.z + h1.nz * 0.02, a, half).t });
       }
       const end = legs[legs.length - 1], total = end.s0 + end.len, step = locked ? 0.56 : 0.92, hl = locked ? 0.4 : 0.2;
-      let n = 0;
       for (let s = 0.8; s - hl < total && n < MAX_DASH - 1; s += step) {
         for (const l of legs) {
           const a = Math.max(s - hl, l.s0) - l.s0, b = Math.min(s + hl, l.s0 + l.len) - l.s0;
@@ -3187,9 +3204,11 @@
           dashDummy.updateMatrix(); line.dash.setMatrixAt(n++, dashDummy.matrix);
         }
       }
-      line.dash.count = n; line.dash.instanceMatrix.needsUpdate = true;
+      if (!oi) {
       const q = Math.max(0, end.len - 0.14); // uç hiçbir zaman duvarı geçmez
-      line.tip.position.set(end.x + end.dx * q, 0.24, end.z + end.dz * q);
+      line.tip.position.set(end.x + end.dx * q, 0.24, end.z + end.dz * q); }
+      });
+      line.dash.count = n; line.dash.instanceMatrix.needsUpdate = true;
     }
 
     const particles = [];
@@ -3308,6 +3327,8 @@
       winScore: 3,
       teamSize: 0, // 0: herkes tek, 4: takımlı (takım başına en fazla 4 kişi)
       fastMode: false,
+      funMode: false, // eğlence modu: her tur rastgele bir garip kural
+      fun: null,      // o turun kuralı { id, ... }
       roundId: 1,
       shrinkIdx: 0,
       arenaSize: ARENA_STAGES[0],
@@ -3333,13 +3354,25 @@
     };
 
     function getTiming() {
+      const T = baseTiming();
+      if (funIs('patates') && num(state.fun.t) > 0) T.stealth *= clamp(num(state.fun.t), 0.8, 1.4); // patlama anı her tur başka, sayılamaz
+      if (funIs('acele')) T.stealth = state.fastMode ? 2.4 : 3;
+      if (REVEAL_EVENT.includes(funId())) T.reveal += 1.7; // önce herkes görünür, sonra yerler/duvarlar değişir
+      return T;
+    }
+    function baseTiming() {
       if (state.fastMode) {
         return { preview: 1.2, stealth: 6.0, reveal: 1.3, outcome: 1.15 };
       }
       return { preview: 2.0, stealth: 10.0, reveal: 2.5, outcome: 2.1 };
     }
 
+    function updateFunUI() {
+      document.querySelectorAll('.fun-toggle').forEach(b => { b.classList.toggle('active', state.funMode); b.textContent = state.funMode ? 'Açık 🎉' : 'Kapalı'; });
+      const v = document.getElementById('guestFunVal'); if (v) v.textContent = state.funMode ? 'Açık 🎉' : 'Kapalı';
+    }
     function updateFastModeUI() {
+      updateFunUI();
       document.querySelectorAll('.fast-toggle').forEach(b => {
         b.classList.toggle('active', state.fastMode);
         b.textContent = state.fastMode ? 'Hızlı ⚡' : 'Normal';
@@ -3437,7 +3470,7 @@
     const _projV = new THREE.Vector3();
     function syncNameTags() {
       const me = getMe();
-      const showTags = (state.phase === 'REVEAL' || state.phase === 'FIRE' || ((state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW') && Boolean(me && (!me.alive || teamOn()))));
+      const showTags = (state.phase === 'REVEAL' || state.phase === 'FIRE' || ((state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW') && Boolean(me && (!me.alive || teamOn() || bossOn() || funIs('patates')))));
       if (!showTags) {
         nameTagEls.forEach(el => { el.style.display = 'none'; });
         return;
@@ -3454,7 +3487,7 @@
         aliveIds.add(p.id);
         let el = nameTagEls.get(p.id);
         const col = SLOT_COLORS[p.slot % SLOT_COLORS.length];
-        const sig = `${col.css}|${p.name}|${p.upgrade || ''}`;
+        const sig = `${col.css}|${p.name}|${upNow(p) || ''}`;
         if (!el) {
           el = document.createElement('div');
           el.className = 'world-name-tag';
@@ -3463,12 +3496,12 @@
         }
         if (el.dataset.sig !== sig) {
           el.dataset.sig = sig;
-          const up = p.upgrade ? UPGRADES.find(u => u.id === p.upgrade) : null;
+          const up = upNow(p) ? UPGRADES.find(u => u.id === upNow(p)) : null;
           el.innerHTML = `<span style="width:8px;height:8px;border-radius:999px;background:${col.css};display:inline-block;"></span><span>${p.name}</span>${up ? `<span style="font-size:10px;">${up.icon}</span>` : ''}`;
           el.style.borderColor = col.css;
         }
         const spectate = state.phase === 'STEALTH' && p.rx !== undefined;
-        _projV.set(spectate ? p.rx : p.x, 2.25, spectate ? p.rz : p.z).project(camera);
+        _projV.set(spectate ? p.rx : p.x, 2.25 * Math.max(1, sizeOf(p)) * (funIs('koca') ? 1.35 : 1) + (isBoss(p) || (funIs('patates') && state.fun.bomb === p.id) ? 0.8 : 0), spectate ? p.rz : p.z).project(camera);
         if (_projV.z < -1 || _projV.z > 1) {
           el.style.display = 'none';
         } else {
@@ -3549,18 +3582,228 @@
       { name: 'Kırmızı', col: { name: 'Kırmızı takım', hex: 0xc8402f, css: '#c8402f', dark: '#8f2b1f' } },
       { name: 'Mavi', col: { name: 'Mavi takım', hex: 0x2f6fb0, css: '#2f6fb0', dark: '#1f4c7a' } }
     ];
+    // Oyun sürerken çıkan yazı: haritanın ortasında değil, üst göstergenin hemen altında
+    function topBanner(title, sub, ms) {
+      showBanner(title, sub, ms); ui.banner.classList.add('banner-slim');
+      ui.banner.style.top = Math.round(document.getElementById('gameHud').getBoundingClientRect().bottom + 4 + ui.banner.offsetHeight / 2) + 'px';
+    }
+    /* --- EĞLENCE MODU: kuralı oda sahibi seçer, ROUND_START ile herkese gider --- */
+    const FUN = {
+      dev: { t: '🦖 Dev Tur', d: 'Herkes kocaman, vurmak kolay!', max: 4, skip: ['big'] },
+      minik: { t: '🐜 Minik Tur', d: 'Herkes minicik, vurmak zor!' },
+      koca: { t: '🎈 Koca Kafa', d: 'Vücut küçük, kafa kocaman. Kafadan vurulursun!', max: 5 },
+      buz: { t: '🧊 Buz Pisti', d: 'Yerler buz, durması zor!' },
+      ters: { t: '🔄 Ters Tuşlar', d: 'Sağ sol oldu, yukarı aşağı oldu' },
+      turbo: { t: '⚡ Turbo', d: 'Herkes çok hızlı!' },
+      salyangoz: { t: '🐌 Salyangoz', d: 'Herkes çok yavaş, yerini iyi seç', no: 1 },
+      ruzgar: { t: '💨 Rüzgâr', d: 'Rüzgâr seni sürükler, yönü ara ara değişir', max: 6 },
+      karanlik: { t: '🌑 Karanlık Tur', d: 'Yalnızca dibini görürsün. Ateşte ışıklar açılır!', no: 1 },
+      flas: { t: '📸 Flaş', d: 'Flaş patlayınca herkes bir an görünür!' },
+      ters_ekran: { t: '🙃 Baş Aşağı', d: 'Ekran ters döndü. Tuşlar ekrana göre!' },
+      fuze: { t: '🚀 Füze Yağmuru', d: 'Herkeste Füze var!', no: 1 },
+      pinpon: { t: '🏓 Pinpon', d: 'Mermiler 2 ya da 3 kez seker', no: 1 },
+      cift: { t: '↔️ Çift Namlu', d: 'Bir önüne, bir arkana ateş edersin', no: 1 },
+      catal: { t: '🔱 Çatal Mermi', d: 'Pompalı gibi: üç mermi birden', no: 1 },
+      sarhos: { t: '🥴 Sarhoş Nişan', d: 'Nişanın sallanıyor, doğru anda kilitle!' },
+      acele: { t: '⏱️ Acele Tur', d: 'Saklanmak için yalnızca 3 saniye!', no: 1 },
+      yer: { t: '🔀 Yer Değiştir', d: 'Herkes görününce yerler karışacak!' },
+      patates: { t: '💣 Sıcak Patates', d: 'Bomba kimde patlarsa o elenir. Dokununca bulaşır!', no: 1, max: 5 },
+      miknatis: { t: '🧲 Mıknatıs', d: 'Mermiler yakınından geçtiği kişiye kıvrılır', no: 1 },
+      dilek: { t: '🌠 Son Dilek', d: 'Vurulan, düşerken rastgele iki mermi atar!', no: 1 },
+      deprem: { t: '🌋 Deprem', d: 'Ateşten önce duvarlar yer değiştirecek!', max: 4 },
+      boss: { t: '👑 BOSS GELDİ!', d: '', no: 1 }
+    };
+    const REVEAL_EVENT = ['yer', 'deprem'];
+    const funId = () => state.fun ? state.fun.id : '';
+    const funIs = id => funId() === id;
+    const bossOn = () => funIs('boss');
+    const isBoss = p => bossOn() && p.id === state.fun.boss;
+    const bossMad = () => bossOn() && state.fun.hp <= state.fun.max / 2;
+    const playPhase = () => !['LOBBY', 'DUEL', 'GAME_OVER'].includes(state.phase); // düello ve kazanan ekranı hep normal
+    // Görünen boy ve isabet alanı birlikte değişir
+    const sizeOf = p => !playPhase() ? 1 : funIs('dev') ? 1.75 : funIs('minik') ? 0.55 : funIs('koca') ? 0.82 : isBoss(p) ? 1.75 : 1;
+    const headOf = () => playPhase() && funIs('koca') ? 2.0 : 1;
+    const hitR = p => HIT_RADIUS * (funIs('koca') ? 1.25 : sizeOf(p));
+    const muzzleY = () => MUZZLE_Y * (funIs('minik') ? 0.6 : 1);
+    const FAN3 = [0, -0.24, 0.24], FAN5 = [0, -0.22, 0.22, -0.44, 0.44];
+    const barrels = p => funIs('cift') ? [0, Math.PI] : funIs('catal') ? FAN3 : isBoss(p) ? (bossMad() ? FAN5 : FAN3) : [0];
+    const OWN_GUN = ['fuze', 'pinpon', 'cift', 'catal', 'miknatis'];
+    const upNow = p => !p.upgrade || !playPhase() ? p.upgrade : funIs('patates') ? null : OWN_GUN.includes(funId()) && p.upgrade !== 'vest' ? null : p.upgrade;
+    const bounces = p => upNow(p) === 'bounce' || funIs('pinpon');
+    const speedOf = p => funIs('turbo') ? 1.75 : funIs('salyangoz') ? 0.35 : funIs('patates') && state.fun.bomb === p.id ? 1.15 : funIs('buz') ? 1.2 : 1;
+    const stealthPassed = () => getTiming().stealth - state.timer;
+    const windAngle = () => state.fun.a[Math.min(2, Math.floor(clamp(stealthPassed() / getTiming().stealth, 0, 0.999) * 3))];
+
+    let funBag = [], lastFun = '', lastBoss = '';
+    function pickFun(stage, fresh) {
+      if (!state.funMode) return null;
+      if (bossOn() && !fresh) return state.fun; // boss raundu bitene kadar sürer
+      const seats = getSeated(), R = Math.random;
+      if (fresh && !teamOn() && seats.length >= 3 && R() < 0.2) {
+        const c = seats.filter(p => p.id !== lastBoss), b = c[Math.floor(R() * c.length)], hp = seats.length >= 7 ? 4 : seats.length >= 5 ? 3 : 2;
+        lastBoss = b.id; return { id: 'boss', boss: b.id, hp, max: hp, first: true };
+      }
+      const ok = k => k !== lastFun && (FUN[k].max === undefined || stage <= FUN[k].max);
+      let i = funBag.findIndex(ok);
+      if (i < 0) { // torba: hepsi bir kez çıkmadan aynısı gelmez
+        const all = Object.keys(FUN).filter(k => k !== 'boss' && !funBag.includes(k)); for (let n = all.length - 1; n > 0; n--) { const j = Math.floor(R() * (n + 1)); [all[n], all[j]] = [all[j], all[n]]; }
+        funBag = funBag.concat(all); i = funBag.findIndex(ok);
+      }
+      const id = lastFun = funBag.splice(i, 1)[0], f = { id };
+      if (id === 'ruzgar') { let a = R() * 6.283; f.a = [0, 1, 2].map(() => (a += 1.5 + R() * 3.2)); }
+      if (id === 'flas') f.f = [0.28 + R() * 0.17, 0.6 + R() * 0.25];
+      if (id === 'patates') { const al = getAlivePlayers(); f.bomb = al[Math.floor(R() * al.length)].id; f.t = 0.8 + R() * 0.6; }
+      return f;
+    }
+    function setFun(f) {
+      state.fun = f && Object.prototype.hasOwnProperty.call(FUN, f.id) ? Object.assign({}, f) : null;
+      state.flashN = 0; state.flash = null; state.bombAt = 0; state.ev = null;
+      if (state.fun) getAlivePlayers().forEach(p => barrels(p).forEach((_, k) => bulletAt(p.slot, k))); // mermiler önceden hazır olsun, ateşte takılmasın
+      updateFunChip();
+    }
+    let chipKey = null;
+    function updateFunChip() {
+      const el = document.getElementById('funChip'), f = state.fun; let h = '';
+      if (f && playPhase()) {
+        const nm = id => (state.players.find(p => p.id === id) || {}).name || '';
+        h = f.id === 'boss' ? `👑 ${f.boss === state.myId ? 'Boss sensin' : nm(f.boss)} ${'❤️'.repeat(Math.max(0, f.hp))}${'🖤'.repeat(Math.max(0, f.max - f.hp))}`
+          : f.id === 'patates' ? (f.bomb === state.myId ? '💣 Birine dokun, bomba ona geçsin!' : `💣 Bomba: ${nm(f.bomb)}, kaç!`)
+          : f.id === 'ruzgar' && state.phase === 'STEALTH' ? `💨 Rüzgâr <span style="display:inline-block;transform:rotate(${Math.round(90 - windAngle() * 57.3)}deg)">➜</span>` : FUN[f.id].t;
+      }
+      document.getElementById('hudLockedCount').style.display = funIs('patates') ? 'none' : '';
+      if (h !== chipKey) { chipKey = h; el.innerHTML = h; el.classList.toggle('hidden', !h); }
+    }
+    function bulletAt(slot, k) {
+      const i = slot % SLOT_COLORS.length + k * SLOT_COLORS.length;
+      return bullets[i] || (bullets[i] = createBullet(SLOT_COLORS[slot % SLOT_COLORS.length].hex));
+    }
+
+    // Taç ve bomba: sahibinin tepesinde durur
+    const crown = (() => {
+      const g = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: linHex(0xe0aa35), roughness: 0.32, metalness: 0.35, side: THREE.DoubleSide }), gem = new THREE.MeshStandardMaterial({ color: linHex(0xc0392f), roughness: 0.25 });
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.27, 0.16, 28, 1, true), gold));
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, c = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 10), gold), q = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), gem); c.position.set(Math.sin(a) * 0.29, 0.17, Math.cos(a) * 0.29); q.position.set(Math.sin(a) * 0.3, 0.31, Math.cos(a) * 0.3); g.add(c, q); }
+      g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.visible = false; scene.add(g); return g;
+    })();
+    const bomb = (() => {
+      const g = new THREE.Group(), m = (geo, hex, y, r = 0.35) => { const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: linHex(hex), roughness: r })); o.position.y = y; o.castShadow = true; g.add(o); return o; };
+      m(new THREE.SphereGeometry(0.34, 28, 20), 0x2b2d33, 0); m(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 16), 0x4a4d55, 0.36); m(new THREE.CylinderGeometry(0.022, 0.022, 0.2, 8), 0xb08a5c, 0.5, 0.9);
+      const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: linHex(0xffa62e) })); s.position.y = 0.63; g.add(s); g.userData.spark = s; g.visible = false; scene.add(g); return g;
+    })();
+    function topOf(fig) { // başın tepesi (ölçekten önce)
+      if (!fig._top) { let y = 1.7; fig.model.traverse(o => { if (o.geometry && o.isSkinnedMesh) { o.geometry.computeBoundingBox(); y = Math.max(y, o.geometry.boundingBox.max.y); } }); fig._top = Math.min(2.3, y); }
+      return fig._top * fig.root.scale.y;
+    }
+    const darkMask = document.getElementById('darkMask'), funFlash = document.getElementById('funFlash');
+    const bombEdge = document.getElementById('bombEdge'); let bombPh = 0, bombOn = false;
+    let roll = 0, darkK = 0, flashK = 0, shake = 0, fxAcc = 0;
+
+    function passBomb(id) {
+      if (!funIs('patates')) return;
+      state.fun.bomb = id; state.bombAt = simTime; sfx.pop(); updateFunChip();
+      const p = state.players.find(q => q.id === id), f = activeFigs.get(id);
+      if (p && f) burst(f.root.position.x, 1.2, f.root.position.z, 0xff8a2e, 8, 3);
+    }
+    function stepBomb() { // yalnızca oda sahibi
+      const al = getAlivePlayers(), h = al.find(p => p.id === state.fun.bomb), give = p => { broadcast({ type: 'BOMB', id: p.id }); passBomb(p.id); };
+      if (!h) { if (al.length) give(al[Math.floor(Math.random() * al.length)]); return; }
+      if (stealthPassed() < 1.6 || simTime - state.bombAt < 0.8) return; // önce dağılmaya süre
+      const t = al.filter(p => p !== h).map(p => ({ p, d: Math.hypot(p.x - h.x, p.z - h.z) })).sort((a, b) => a.d - b.d)[0];
+      if (t && t.d < 1.3) give(t.p);
+    }
+    function bombResult() {
+      const al = getAlivePlayers(), v = al.find(p => p.id === state.fun.bomb) || al[0], rest = al.filter(p => p !== v);
+      const won = rest.length === 1 || (teamOn() && rest.length && rest.every(p => p.team === rest[0].team));
+      const playersState = state.players.map(p => ({ id: p.id, score: p.score + (won && !p.spec && isAlly(rest[0], p) ? 1 : 0), alive: p.alive && p !== v, upgrade: won ? null : p.upgrade }));
+      tallyShots([], al, [], [], [v.id], won);
+      return { bomb: v.id, at: al.map(p => ({ id: p.id, x: p.x, z: p.z, angle: p.angle })), shots: [], outcome: won ? 'point' : 'elim', nextShrink: won ? 0 : state.shrinkIdx, resetAll: !!won, winnerId: won ? rest[0].id : null,
+        banner: '💥 BUM!', summaryText: `Bomba ${v.name} üstünde patladı` + (won ? ` · ${sideName(rest[0])} +1 puan!` : ''), killedIds: [v.id], shieldBrokenIds: [], titles: [], awards: pickAwards(playersState), playersState };
+    }
+    function beginBoom() {
+      const fd = state.fireData; state.phase = 'BOOM'; state.timer = 1.3;
+      fd.at.forEach(a => { const p = state.players.find(q => q.id === a.id); if (p) { p.x = num(a.x); p.z = num(a.z); p.angle = num(a.angle); } });
+      aimLines.forEach(l => l.grp.visible = false);
+      const v = state.players.find(p => p.id === fd.bomb), f = activeFigs.get(fd.bomb);
+      if (v && f) { deathStart(f, v); burst(v.x, 1, v.z, 0xff6b35, 26, 7); for (let i = 0; i < 16; i++) { fxSmoke(v.x, v.z, 2.6, 1.8, 0.5); fxSmoke(v.x, v.z, 3.2, 1.5, 0.36, true); } }
+      shake = 0.7; sfx.boom(); sfx.hit();
+    }
+    function showFlash(list) {
+      if (!Array.isArray(list)) return;
+      flashK = 1; sfx.pop(); state.flash = { until: simTime + 0.6, list: list.filter(q => { const me = getMe(), p = state.players.find(x => x.id === q.id); return me && p && p.alive && p.id !== me.id && !canSee(me, p); }) };
+      state.flash.list.forEach(q => { const f = activeFigs.get(q.id); if (f) resetPose(f); });
+    }
+    // Yerler karışır ya da duvarlar kayar: hedefleri oda sahibi hesaplar, herkes aynı anda oynatır
+    function planEvent() {
+      const al = getAlivePlayers(), to = {};
+      if (funIs('yer')) { const o = al.slice(); for (let n = o.length - 1; n > 0; n--) { const j = Math.floor(Math.random() * (n + 1)); [o[n], o[j]] = [o[j], o[n]]; } o.forEach((p, i) => { const q = o[(i + 1) % o.length]; to[p.id] = [q.x, q.z]; }); return { to }; }
+      if (!funIs('deprem')) return null;
+      const key = l => JSON.stringify(l.map(o => [o.x, o.z, o.w, o.d])), now = key(activeObstacles), pool = ARENA_POOLS[ARENA_STAGES[state.shrinkIdx]];
+      let c = pool.filter(d => d[0] === state.shapeId && d[1].length && key(d[1]) !== now).map(d => d[1]);
+      if (!c.length && activeObstacles.length) c = [activeObstacles.map(o => Object.assign({}, o, { x: o.z, z: o.x, w: o.d, d: o.w }))];
+      if (!c.length) return null;
+      const obs = c[Math.floor(Math.random() * c.length)], old = activeObstacles; activeObstacles = obs;
+      al.forEach(p => { let q = { x: p.x, z: p.z }; for (let i = 0; i < 4; i++) { q = resolveObstacleCollision(q.x, q.z, PLAYER_RADIUS); q = keepInside(q.x, q.z, state.targetArenaSize, arenaTgt); } to[p.id] = [q.x, q.z]; });
+      activeObstacles = old; return { to, obs };
+    }
+    function stepEvent(el) {
+      const e = state.ev; if (!e) return;
+      if (el > 1.05 && !e.on) { e.on = true; e.from = {}; getAlivePlayers().forEach(p => { e.from[p.id] = [p.x, p.z]; }); topBanner(e.obs ? '🌋 DEPREM!' : '🔀 YERLER DEĞİŞİYOR!', e.obs ? 'Duvarlar kayıyor' : 'Nişanın sende, yerin başkasında', 1300); sfx.slowWhoosh(); if (e.obs) { shake = 1.1; sfx.boom(); } }
+      if (!e.on) return;
+      if (e.obs && el > 1.4 && !e.built) { e.built = true; rebuildObstacles(e.obs); e.obs.forEach(o => { for (let i = 0; i < 7; i++) fxSmoke(o.x + (Math.random() - 0.5) * o.w, o.z + (Math.random() - 0.5) * o.d, 1.6, 0.8, 0.4); }); }
+      const k = clamp((el - 1.15) / 0.85, 0, 1), q = k * k * (3 - 2 * k);
+      getAlivePlayers().forEach(p => { const a = e.from[p.id], b = e.to[p.id]; if (a && b) { p.x = lerp(a[0], num(b[0]), q); p.z = lerp(a[1], num(b[1]), q); } });
+    }
+    // Her karede: karanlık maske, baş aşağı kamera, taç, bomba, rüzgâr
+    function funFrame(dt) {
+      updateFunChip();
+      const ph = state.phase, hide = ph === 'ORB_PREVIEW' || ph === 'STEALTH' || ph === 'STEALTH_WAIT', me = getMe();
+      const dark = funIs('karanlik') && hide && me && me.alive;
+      darkK = dark ? 1 : Math.max(0, darkK - dt * 2.6);
+      if (darkK > 0) {
+        if (dark) {
+          _projV.set(me.x, 0.6, me.z).project(camera); const x = (_projV.x * 0.5 + 0.5) * innerWidth, y = (0.5 - _projV.y * 0.5) * innerHeight;
+          _projV.set(me.x + 1.35, 0.6, me.z).project(camera); const r = Math.max(34, Math.abs((_projV.x * 0.5 + 0.5) * innerWidth - x));
+          darkMask.style.background = `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px, rgba(0,0,0,0) ${(r * 0.45).toFixed(1)}px, rgba(0,0,0,.72) ${(r * 0.85).toFixed(1)}px, #000 ${(r * 1.25).toFixed(1)}px)`;
+        }
+        darkMask.style.display = 'block'; darkMask.style.opacity = darkK;
+      } else if (darkMask.style.display !== 'none') darkMask.style.display = 'none';
+      if (flashK > 0) { flashK = Math.max(0, flashK - dt * 2.4); funFlash.style.opacity = flashK * 0.75; }
+      const live = funIs('patates') && ph === 'STEALTH';
+      if (live) { // atış hızlandıkça patlama yaklaşır; saniyede en çok 3 kez yanıp söner
+        const was = Math.floor(bombPh); bombPh += dt * lerp(0.8, 3, Math.pow(clamp(stealthPassed() / getTiming().stealth, 0, 1), 1.4));
+        const mine = state.fun.bomb === state.myId; if (Math.floor(bombPh) !== was) sfx.tick(mine);
+        bombEdge.style.opacity = mine ? 0.18 + 0.72 * (0.5 + 0.5 * Math.cos(bombPh * 6.283)) : 0; bombOn = true;
+      } else if (bombOn) { bombOn = false; bombPh = 0; bombEdge.style.opacity = 0; document.getElementById('hudTimer').style.color = ''; if (ph !== 'BOOM') document.getElementById('hudTimer').textContent = ''; }
+      const want = funIs('ters_ekran') && (hide || ph === 'REVEAL') ? Math.PI : 0;
+      roll += clamp(want - roll, -dt * 5, dt * 5);
+      if (roll) camera.rotateZ(roll);
+      if (shake > 0) { shake = Math.max(0, shake - dt); const q = shake * 0.22; camera.position.x += (Math.random() - 0.5) * q; camera.position.y += (Math.random() - 0.5) * q; camera.position.z += (Math.random() - 0.5) * q; }
+      const put = (o, id, lift) => { const f = id !== undefined && playPhase() ? activeFigs.get(id) : null, p = f && state.players.find(q => q.id === id); o.visible = !!(f && f.root.visible && p && p.alive && !(f.hitAnim > 0)); if (o.visible) { const q = f.root.scale.y; o.scale.setScalar(Math.max(1, q * 0.95)); o.position.set(f.root.position.x, topOf(f) + lift * q, f.root.position.z); o.rotation.y = simTime * 1.2; } return o.visible && f; };
+      const bf = put(crown, bossOn() ? state.fun.boss : undefined, 0.02 + Math.sin(simTime * 3) * 0.03);
+      const mf = put(bomb, funIs('patates') ? state.fun.bomb : undefined, 0.5);
+      if (mf) { const q = 1.09 + 0.12 * Math.cos(bombPh * 6.283); bomb.scale.setScalar(1.15 * q); bomb.userData.spark.rotation.set(simTime * 9, simTime * 7, 0); }
+      fxAcc += dt;
+      if (bf && bossMad() && fxAcc > 0.09) { fxAcc = 0; fxSmoke(bf.root.position.x + (Math.random() - 0.5) * 1.6, bf.root.position.z + (Math.random() - 0.5) * 1.6, 0.4, 2.6, 0.34, true); }
+      if (funIs('ruzgar') && ph === 'STEALTH' && fxAcc > 0.045 && particles.length < 300) {
+        fxAcc = 0; const a = windAngle(), sx = Math.sin(a), sz = Math.cos(a), h = state.arenaSize * 0.75, o = (Math.random() - 0.5) * h * 2;
+        const m = new THREE.Mesh(puffGeo, matOpaque(pick3([0xe9e2d2, 0x9cb37a, 0xd9a35a]), { rawMap: true, roughness: 0.92 })); m.position.set(-sx * h + sz * o, 0.5 + Math.random() * 1.6, -sz * h - sx * o); m.rotation.y = a; scene.add(m);
+        particles.push({ mesh: m, vx: sx * 13, vy: 0.3, vz: sz * 13, life: 1.3, max: 1.3, g: 0.2, flat: true, spin: 0.6 });
+      }
+    }
+    const pick3 = l => l[Math.floor(Math.random() * l.length)];
+
     const teamOn = () => state.teamSize > 0;
-    const isAlly = (a, b) => a.id === b.id || (teamOn() && a.team >= 0 && a.team === b.team);
+    const isAlly = (a, b) => a.id === b.id || (bossOn() && a.id !== state.fun.boss && b.id !== state.fun.boss) || (teamOn() && a.team >= 0 && a.team === b.team);
     const teamOf = t => state.players.filter(p => p.team === t);
     const teamScore = t => Math.max(0, ...getSeated().filter(p => p.team === t).map(p => p.score));
     const aliveIn = t => getAlivePlayers().filter(p => p.team === t).length;
     // Saklanma süresinde kim kimi görür: herkes tekken yalnızca elenenler görür, takımda herkes kendi takımını, yedekler hepsini
-    const canSee = (v, p) => teamOn() ? v.spec || isAlly(v, p) : !v.alive;
+    const canSee = (v, p) => funIs('patates') ? true : bossOn() ? !v.alive || isAlly(v, p) : teamOn() ? v.spec || isAlly(v, p) : !v.alive;
     // Sahada mücadele kaldı mı (iki taraf da hayatta mı)
-    const fightOn = () => teamOn() ? aliveIn(0) > 0 && aliveIn(1) > 0 : getAlivePlayers().length >= 2;
+    const fightOn = () => teamOn() ? aliveIn(0) > 0 && aliveIn(1) > 0 : getAlivePlayers().length >= 2 && (!bossOn() || getAlivePlayers().some(isBoss));
     const enoughSeated = () => teamOn() ? [0, 1].every(t => getSeated().some(p => p.team === t)) : getSeated().length >= MIN_PLAYERS;
     const readyToStart = () => teamOn() ? [0, 1].every(t => teamOf(t).length > 0) : state.players.length >= MIN_PLAYERS;
-    function givePoint(p) { (teamOn() ? getSeated().filter(q => q.team === p.team) : [p]).forEach(q => { q.score += 1; }); }
+    function givePoint(p, n = 1) { (teamOn() ? getSeated().filter(q => q.team === p.team) : [p]).forEach(q => { q.score += n; }); }
     const sideName = p => teamOn() ? `${TEAMS[p.team].name} takım` : p.name;
     // Takımı olmayanları boş yerlere dağıt
     function placeFree() {
@@ -3585,7 +3828,7 @@
       p.team = t; syncLobby();
     }
     function syncLobby() {
-      broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+      broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
       renderLobbySlots();
     }
     // Takım modunda halka, nişan çizgisi, mermi ve etiketler takım rengine döner
@@ -3597,13 +3840,14 @@
         Object.assign(c, n);
         const old = bullets[i]; scene.remove(old); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
         bullets[i] = createBullet(c.hex);
+        for (let j = i + 8; j < bullets.length; j += 8) if (bullets[j]) { scene.remove(bullets[j]); delete bullets[j]; }
       });
     }
     function getAlivePlayers() { return state.players.filter(p => p.alive); }
 
     function showBanner(title, sub = '', ms = 1650) {
       if (state.bannerTimer) clearTimeout(state.bannerTimer);
-      ui.banner.classList.remove('hidden', 'banner-anim');
+      ui.banner.classList.remove('hidden', 'banner-anim', 'banner-slim');
       void ui.banner.offsetWidth;
       ui.banner.style.top = '';
       ui.bannerTitle.textContent = title;
@@ -3615,7 +3859,7 @@
 
     function updateUpgradeBar() {
       const me = getMe();
-      if (!me || !me.upgrade || state.phase === 'LOBBY') {
+      if (!me || !upNow(me) || state.phase === 'LOBBY') {
         ui.upgradeBar.classList.add('hidden');
         return;
       }
@@ -3661,7 +3905,7 @@
       const elimStyle = !p.alive ? 'opacity:0.46;filter:grayscale(0.6);' : '';
       const lockIcon = p.alive && (state.phase === 'STEALTH' || state.phase === 'REVEAL') && p.locked
         ? `<span class="text-[9px] font-extrabold text-[#6f8a75]">✓</span>` : '';
-      const up = p.upgrade ? UPGRADES.find(u => u.id === p.upgrade) : null;
+      const up = upNow(p) ? UPGRADES.find(u => u.id === upNow(p)) : null;
       const upIcon = p.alive && up ? `<span class="text-[10px]">${up.icon}</span>` : '';
       const elimBadge = p.spec ? `<span class="text-[8.5px] font-extrabold text-[#6e6052]">👀 İZLİYOR</span>` : (!p.alive ? `<span class="text-[8.5px] font-extrabold text-[#c45742]">ELENDİ</span>` : '');
       return `
@@ -3978,9 +4222,9 @@
             }
             hostConns.set(gid, incoming);
             const meEntry = state.players.find(p => p.id === gid);
-            sendTo(incoming, { type: 'WELCOME', roomCode: state.roomCode, yourId: gid, yourSlot: meEntry.slot, players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize, match: meEntry.spec && state.phase !== 'LOBBY' ? matchSnapshot() : null });
+            sendTo(incoming, { type: 'WELCOME', roomCode: state.roomCode, yourId: gid, yourSlot: meEntry.slot, players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize, match: meEntry.spec && state.phase !== 'LOBBY' ? matchSnapshot() : null });
             if (state.phase !== 'LOBBY') return;
-            broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+            broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
             renderLobbySlots();
           } else if (msg.type === 'TEAM_SET') {
             setTeam(gid, msg.team);
@@ -3988,7 +4232,7 @@
             const p = state.players.find(pl => pl.id === gid);
             if (p && CHAR_IDS.includes(msg.char)) {
               p.char = msg.char;
-              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
               renderLobbySlots();
             }
           } else if (msg.type === 'NAME_UPDATE') {
@@ -3996,7 +4240,7 @@
             if (p) {
               p.name = sanitizeName(msg.name, `Oyuncu ${p.slot + 1}`);
               restoreWins(p);
-              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
               renderLobbySlots();
             }
           } else if (msg.type === 'PLAYER_INPUT') {
@@ -4031,7 +4275,7 @@
             if (left.wins) leftWins.set(left.name, left.wins);
             addLog(`Oyuncu ayrıldı: ${left.name}`);
             if (state.phase === 'LOBBY') {
-              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+              broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
               renderLobbySlots();
             } else {
               broadcast({ type: 'PLAYER_LEFT', leftId: gid, leftName: left.name, wasSpec: !!left.spec });
@@ -4120,6 +4364,7 @@
         guestConn.on('open', () => { addLog('Guest veri kanalı açıldı.'); startHello(); });
         guestConn.on('data', (msg) => {
           if (!msg || typeof msg !== 'object') return;
+          if (msg.funMode !== undefined) { state.funMode = !!msg.funMode; updateFunUI(); }
           if (msg.teamSize !== undefined) state.teamSize = msg.teamSize === 4 ? 4 : 0;
           if (msg.type === 'ROOM_FULL') {
             clearTimers();
@@ -4156,7 +4401,7 @@
           } else if (msg.type === 'ROUND_START') {
             if (msg.players) state.players = cleanPlayers(msg.players);
             pruneStaleFigs();
-            beginRound(msg.roundId, msg.shrinkIdx, msg.isShrink, msg.bannerText, msg.bannerSub, msg.orbs, msg.obstacles, msg.themeIdx, msg.shape);
+            beginRound(msg.roundId, msg.shrinkIdx, msg.isShrink, msg.bannerText, msg.bannerSub, msg.orbs, msg.obstacles, msg.themeIdx, msg.shape, msg.fun);
           } else if (msg.type === 'STATE_SYNC') {
             state.lockedCount = msg.lockedCount || 0;
             state.totalCount = msg.totalCount || getAlivePlayers().length;
@@ -4179,11 +4424,15 @@
           } else if (msg.type === 'ORB_TAKEN') {
             const p = state.players.find(pl => pl.id === msg.playerId);
             if (p) orbTakenEffects(p, num(msg.idx) | 0);
+          } else if (msg.type === 'BOMB') {
+            passBomb(msg.id);
+          } else if (msg.type === 'FLASH') {
+            if (state.phase === 'STEALTH') showFlash(msg.list);
           } else if (msg.type === 'REQ_FINAL') {
             const me = getMe();
             if (me && me.alive) sendTo(guestConn, { type: 'FINAL_STATE', x: me.x, z: me.z, angle: me.angle });
           } else if (msg.type === 'REVEAL') {
-            beginRevealPhase(msg.players);
+            beginRevealPhase(msg.players, msg.ev);
           } else if (msg.type === 'FIRE_RESULT') {
             state.fireData = msg.fireData;
             beginFirePhase();
@@ -4251,6 +4500,7 @@
 
     function enterRoomLobby() {
       state.phase = 'LOBBY';
+      state.fun = null; updateFunChip();
       seatEveryone();
       state.players.forEach(p => { p.score = 0; p.locked = false; p.upgrade = null; });
       closeHomeMenu(); ui.specBar.classList.add('hidden');
@@ -4275,7 +4525,7 @@
     function hostBackToLobby() {
       if (state.mode !== 'host' || state.phase === 'LOBBY') return;
       placeFree(); enterRoomLobby();
-      broadcast({ type: 'TO_LOBBY', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+      broadcast({ type: 'TO_LOBBY', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
     }
 
     function handleMidGameLeave(name, wasSpec = false) {
@@ -4311,14 +4561,15 @@
       const c = alive >= 7 ? [1, 0.9, 0.7] : alive >= 5 ? [1, 0.75] : alive >= 3 ? [0.9, 0.3] : [fresh ? 0.8 : 0.3];
       return c.map(v => v * ORB_STAGE[stage]);
     }
-    function pickOrbs(stage, alive, fresh, obstacles, shape) {
+    function pickOrbs(stage, alive, fresh, obstacles, shape, fun = null) {
+      const skip = (fun && FUN[fun.id].skip) || [];
       if (!ORB_STAGE[stage]) return [];
       let count = orbChances(alive, stage, fresh).filter(v => Math.random() < v).length;
       // Yeni raundlar üst üste iki kez boş geçmesin
       if (fresh) { if (!count && state.noOrbStreak >= 1) count = 1; state.noOrbStreak = count ? 0 : state.noOrbStreak + 1; }
       const lim = Math.max(1.8, ARENA_STAGES[stage] / 2 - 2.0), list = [];
       // Ağırlıklı ve adil karıştırma: ağırlığı 1 olanların hepsi eşit olasılıkla öne gelir
-      const pool = UPGRADES.map(u => ({ u, w: u.odds ? u.odds(alive) : 1 })).filter(o => o.w > 0).map(o => ({ u: o.u, k: Math.pow(Math.random(), 1 / o.w) })).sort((a, b) => b.k - a.k).map(o => o.u);
+      const pool = UPGRADES.map(u => ({ u, w: u.odds ? u.odds(alive) : 1 })).filter(o => o.w > 0 && !skip.includes(o.u.id)).map(o => ({ u: o.u, k: Math.pow(Math.random(), 1 / o.w) })).sort((a, b) => b.k - a.k).map(o => o.u);
       for (let n = 0; n < count; n++) {
         for (let i = 0; i < 80; i++) {
           const a = Math.random() * Math.PI * 2, d = 2.6 + Math.random() * Math.max(0, lim - 2.4);
@@ -4359,12 +4610,13 @@
           p.x = 0; p.z = 0; p.angle = ang;
         });
         const { shape, obstacles } = pickDesign(0);
-        const orbs = pickOrbs(0, getAlivePlayers().length, true, obstacles, shapeFor(shape));
+        state.fun = null; const fun = pickFun(0, true);
+        const orbs = fun && FUN[fun.id].no ? [] : pickOrbs(0, getAlivePlayers().length, true, obstacles, shapeFor(shape), fun);
         const themeIdx = Math.floor(Math.random() * THEMES.length);
         if (state.mode === 'host') {
-          broadcast({ type: 'ROUND_START', roundId: 1, shrinkIdx: 0, isShrink: false, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape });
+          broadcast({ type: 'ROUND_START', roundId: 1, shrinkIdx: 0, isShrink: false, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape, fun });
         }
-        beginRound(1, 0, false, '', '', orbs, obstacles, themeIdx, shape);
+        beginRound(1, 0, false, '', '', orbs, obstacles, themeIdx, shape, fun);
       }
     }
 
@@ -4386,7 +4638,7 @@
     function matchSnapshot() {
       return {
         phase: state.phase, timer: state.timer, roundId: state.roundId, shrinkIdx: state.shrinkIdx,
-        orbs: state.orbs, obstacles: activeObstacles, themeIdx: activeThemeIdx, shape: state.shapeId
+        orbs: state.orbs, obstacles: activeObstacles, themeIdx: activeThemeIdx, shape: state.shapeId, fun: state.fun
       };
     }
     function watchMatch(m) {
@@ -4394,7 +4646,7 @@
       state.arenaSize = state.targetArenaSize = ARENA_STAGES[state.shrinkIdx];
       showMatchView();
       const orbs = m.phase === 'ORB_PREVIEW' ? m.orbs : [];
-      beginRound(state.roundId, state.shrinkIdx, false, '', '', orbs, m.obstacles, num(m.themeIdx), m.shape);
+      beginRound(state.roundId, state.shrinkIdx, false, '', '', orbs, m.obstacles, num(m.themeIdx), m.shape, m.fun);
       if (m.phase === 'REVEAL') beginRevealPhase(state.players);
       else if (m.phase === 'STEALTH' || m.phase === 'STEALTH_WAIT') {
         state.phase = m.phase;
@@ -4414,7 +4666,8 @@
       if (on) ui.hint.classList.add('hidden');
     }
 
-    function beginRound(roundId, shrinkIdx, isShrink, customBanner = '', customSub = '', orbData = [], obsList = [], themeIdx = 0, shapeId = 'kare') {
+    function beginRound(roundId, shrinkIdx, isShrink, customBanner = '', customSub = '', orbData = [], obsList = [], themeIdx = 0, shapeId = 'kare', fun = null) {
+      setFun(fun);
       state.roundId = roundId;
       state.shrinkIdx = shrinkIdx;
       state.targetArenaSize = ARENA_STAGES[shrinkIdx];
@@ -4439,7 +4692,7 @@
 
       state.players.forEach(p => {
         p.locked = false;
-        p._finalOk = false;
+        p._finalOk = false; p.vx = p.vz = 0;
         delete p.tx; delete p.rx;
       });
       const alive = getAlivePlayers();
@@ -4455,6 +4708,7 @@
         fig.root.position.set(p.x || 0, 0, p.z || 0);
         fig.root.rotation.y = p.angle || 0;
         fig.root.visible = !!(p.alive && pid === state.myId);
+        fig.root.scale.setScalar(pid === state.myId ? fig.root.scale.x : sizeOf(p)); if (pid !== state.myId) fig._hd = headOf();
       });
       aimLines.forEach(l => l.grp.visible = false);
       bullets.forEach(b => b.visible = false);
@@ -4465,11 +4719,23 @@
 
       const ups = state.orbs.filter(o => !o.taken).map(o => UPGRADES.find(u => u.id === o.upgradeId)).filter(Boolean);
       showOrbs();
-      if (ups.length) {
-        state.phase = 'ORB_PREVIEW';
-        state.timer = getTiming().preview;
+      // Eğlence turu: süre başlamadan önce kuralı anlatan kart çıkar, o sırada kimse hareket edemez
+      const f = state.fun, card = f && (f.id !== 'boss' || f.first);
+      state.orbTime = ups.length ? getTiming().preview : 0;
+      state.orbBanner = () => {
         if (ups.length === 1) showBanner(`${ups[0].icon} ${ups[0].name.toUpperCase()}`, ups[0].desc, 1800);
-        else showBanner(`${ups.length} UPGRADE ÇIKTI`, ups.map(u => `${u.icon} ${u.name}`).join(' · ') + ' — kişi başı 1 tane', 1800);
+        else if (ups.length) showBanner(`${ups.length} UPGRADE ÇIKTI`, ups.map(u => `${u.icon} ${u.name}`).join(' · ') + ' — kişi başı 1 tane', 1800);
+      };
+      if (card || ups.length) {
+        state.phase = 'ORB_PREVIEW';
+        const intro = card ? (state.fastMode ? 2 : 2.6) : 0;
+        state.timer = state.orbTime + intro;
+        if (!card) { state.orbBanner(); state.orbBanner = null; }
+        else {
+          const b = state.players.find(p => p.id === f.boss);
+          showBanner(FUN[f.id].t, f.id !== 'boss' ? FUN[f.id].d : f.boss === state.myId ? `Boss sensin! ${f.max} canın var, herkesi ele` : `${b ? b.name : 'Boss'} dev boss oldu. Hepiniz ona karşı!`, intro * 1000);
+          if (f.id === 'boss') sfx.boom(); else sfx.pop();
+        }
       } else {
         hideOrbs();
         enterStealthPhase(customBanner, customSub, isShrink, alive.length);
@@ -4492,7 +4758,7 @@
       } else if (state.mode === 'host') {
         const al = getAlivePlayers();
         state.lockedCount = al.filter(p => p.locked).length; state.totalCount = al.length;
-        const hurry = al.length > 0 && state.lockedCount === al.length;
+        const hurry = !funIs('patates') && al.length > 0 && state.lockedCount === al.length;
         if (hurry) hurryTimer();
         updateHud();
         hostConns.forEach((c, id) => {
@@ -4517,7 +4783,9 @@
 
       const title = customBanner || (isShrink ? `ALAN KÜÇÜLDÜ: ${state.targetArenaSize}m` : `Tur ${state.roundId}`);
       const sub = customSub || (isShrink ? 'Kalanlar devam ediyor!' : `${aliveCount} kişi hayatta · ${tm.stealth.toFixed(0)} saniyen var`) + (activeObstacles.some(o => o.pit) ? ' · Mermi boşluğun üstünden geçer' : '');
-      showBanner(title, sub, 1300);
+      if (!state.fun) showBanner(title, sub, 1300); // eğlence turunda kural zaten baştaki kartta anlatıldı
+      else if (bossOn() && !state.fun.first) topBanner(title, sub, 1500);
+      if (funIs('patates')) ui.hint.classList.add('hidden');
     }
 
     // Küreyi yalnızca host dağıtır; misafirler ORB_TAKEN ile öğrenir. Upgrade'i olan başka küre alamaz, üstünden geçer.
@@ -4548,7 +4816,7 @@
     const isGrazed = (v, shots) => shots.some(sh => sh.shooterId !== v.id && !isAlly(v, state.players.find(q => q.id === sh.shooterId) || v) && sh.path.some(g => {
       const dx = Math.sin(g.angle), dz = Math.cos(g.angle), len = Math.hypot(g.ex - g.sx, g.ez - g.sz);
       const along = (v.x - g.sx) * dx + (v.z - g.sz) * dz;
-      return along > 0 && along < len && Math.abs((v.x - g.sx) * dz - (v.z - g.sz) * dx) < HIT_RADIUS + 0.45;
+      return along > 0 && along < len && Math.abs((v.x - g.sx) * dz - (v.z - g.sz) * dx) < hitR(v) + 0.45;
     }));
 
     // Maç sonu istatistikleri: oda sahibi sayar, maçı bitiren sonuçla birlikte herkese gider
@@ -4571,7 +4839,7 @@
     }
     function tallyShots(shots, alivePlayers, killOrder, hitEvents, dead, resetAll) {
       if (!matchStats) return;
-      shots.forEach(sh => { if (!hitEvents.some(h => h.shooterId === sh.shooterId)) tally(sh.shooterId, 'miss'); });
+      new Set(shots.filter(sh => !sh.wish).map(sh => sh.shooterId)).forEach(id => { if (!hitEvents.some(h => h.shooterId === id)) tally(id, 'miss'); });
       killOrder.filter(k => dead.includes(k.targetId)).forEach(k => { tally(k.shooterId, 'kills'); tally(k.shooterId, 'v:' + k.targetId); });
       alivePlayers.forEach(p => {
         if (Math.hypot(p.x, p.z) < 0.25) tally(p.id, 'still');
@@ -4625,7 +4893,7 @@
         killOrder.forEach(k => {
           const sh = shots.find(x => x.shooterId === k.shooterId);
           if (killOrder.filter(o => o.shooterId === k.shooterId).length > 1) give(k.shooterId, 'ikili');
-          else if (!k.isBlast && sh.path.length > 1) give(k.shooterId, 'duvar');
+          else if (!k.isBlast && sh.path.length > 1 && !sh.curve) give(k.shooterId, 'duvar');
           else if (!k.isBlast) {
             const d = sh.hasPierce ? sh.pierced[0].d : Math.hypot(sh.ex - sh.sx, sh.ez - sh.sz);
             if (d > half * 1.1) give(k.shooterId, 'nisan'); else if (d < 1.6) give(k.shooterId, 'burun');
@@ -4660,6 +4928,30 @@
       return box.children.length;
     }
 
+    // Mıknatıs: mermi kısa adımlarla ilerler, önündeki yakın rakibe doğru hafifçe döner
+    function magnetShot(sh, ang, speed, pad, half) {
+      const foes = getAlivePlayers().filter(p => !isAlly(sh, p)), path = [], ST = 0.4; let x = sh.x, z = sh.z, a = ang, T = 0, hit = null;
+      for (let i = 0; i < 90; i++) {
+        const n = foes.map(p => ({ d: Math.hypot(p.x - x, p.z - z), q: Math.atan2(p.x - x, p.z - z) - a })).map(o => (o.q = Math.atan2(Math.sin(o.q), Math.cos(o.q)), o)).filter(o => o.d < 4.6 && Math.abs(o.q) < 1.35).sort((u, v) => u.d - v.d)[0];
+        if (n) a += clamp(n.q, -0.2 * ST, 0.2 * ST);
+        let L = rayArena(x, z, a, half, arenaTgt).t, end = L <= ST; L = Math.min(L, ST);
+        foes.forEach(p => { const h = rayCircleThick(x, z, a, p.x, p.z, hitR(p), pad); if (h !== null && h <= L) { L = h; hit = p.id; end = true; } });
+        const ex = x + Math.sin(a) * L, ez = z + Math.cos(a) * L; path.push({ sx: x, sz: z, ex, ez, angle: a, tStart: T, dur: L / speed }); T += L / speed; x = ex; z = ez;
+        if (end) break;
+      }
+      return { shooterId: sh.id, slot: sh.slot, k: 0, sx: sh.x, sz: sh.z, angle: ang, ex: x, ez: z, dur: T, path, curve: true, hitTargetId: hit, blastVictims: [], hasBlast: false, pierced: [], hasPierce: false, hasSpeed: false, hasBig: false };
+    }
+    // Son Dilek: vurulan, düşerken rastgele iki yöne yavaş birer mermi atar
+    function wishShots(v, T, killed, half) {
+      const a0 = Math.random() * 6.283, foes = getAlivePlayers().filter(p => !isAlly(v, p) && !killed.has(p.id)), V = 15;
+      return [a0, a0 + 1.2 + Math.random() * 3.8].map((a, i) => {
+        let d = rayArena(v.x, v.z, a, half, arenaTgt).t, hit = null;
+        foes.forEach(p => { const h = rayCircleThick(v.x, v.z, a, p.x, p.z, hitR(p)); if (h !== null && h < d) { d = h; hit = p.id; } });
+        const ex = v.x + Math.sin(a) * d, ez = v.z + Math.cos(a) * d, t0 = T + 0.3;
+        return { shooterId: v.id, slot: v.slot, k: i + 1, wish: true, t0, sx: v.x, sz: v.z, angle: a, ex, ez, dur: t0 + d / V, path: [{ sx: v.x, sz: v.z, ex, ez, angle: a, tStart: t0, dur: d / V }], hitTargetId: hit, blastVictims: [], hasBlast: false, pierced: [], hasPierce: false, hasSpeed: false, hasBig: false };
+      });
+    }
+
     function resolveRoundShots() {
       const size = state.targetArenaSize;
       const half = size / 2;
@@ -4668,20 +4960,23 @@
       const shots = [];
 
       alivePlayers.forEach(shooter => {
-        const up = shooter.upgrade;
+        const up = funIs('fuze') ? 'big' : upNow(shooter);
         const speed = up === 'speed' ? BULLET_SPEED * 1.65 : BULLET_SPEED;
         const extraPad = up === 'big' ? 0.36 : BULLET_HIT_PAD;
         const hasBounce = (up === 'bounce');
         const hasBlast = (up === 'blast');
-        const hasPierce = (up === 'pierce'), pierced = [];
+        const hasPierce = (up === 'pierce');
+        barrels(shooter).forEach((off, k) => {
+        const pierced = [], ang = shooter.angle + off;
+        if (funIs('miknatis')) { shots.push(magnetShot(shooter, ang, speed, extraPad, half)); return; }
 
-        const w1 = rayArena(shooter.x, shooter.z, shooter.angle, half, arenaTgt);
+        const w1 = rayArena(shooter.x, shooter.z, ang, half, arenaTgt);
         let bestT = w1.t;
         let hitTargetId = null;
 
         alivePlayers.forEach(target => {
           if (isAlly(shooter, target)) return; // takım arkadaşı vurulmaz, mermi içinden geçer
-          const tHit = rayCircleThick(shooter.x, shooter.z, shooter.angle, target.x, target.z, HIT_RADIUS, extraPad);
+          const tHit = rayCircleThick(shooter.x, shooter.z, ang, target.x, target.z, hitR(target), extraPad);
           if (tHit !== null && hasPierce) { if (tHit < w1.t) pierced.push({ id: target.id, d: tHit, time: tHit / speed }); return; }
           if (tHit !== null && tHit < bestT) { bestT = tHit; hitTargetId = target.id; }
         });
@@ -4689,27 +4984,28 @@
         pierced.sort((a, b) => a.d - b.d);
         if (pierced.length) hitTargetId = pierced[0].id;
 
-        const path = [{ sx: shooter.x, sz: shooter.z, ex: shooter.x + Math.sin(shooter.angle) * bestT, ez: shooter.z + Math.cos(shooter.angle) * bestT, angle: shooter.angle, tStart: 0, dur: bestT / speed }];
+        const path = [{ sx: shooter.x, sz: shooter.z, ex: shooter.x + Math.sin(ang) * bestT, ez: shooter.z + Math.cos(ang) * bestT, angle: ang, tStart: 0, dur: bestT / speed }];
         let totalDur = bestT / speed;
         let endX = path[0].ex, endZ = path[0].ez;
 
-        if (!hitTargetId && hasBounce && w1.t > 0.1) {
-          const dx1 = Math.sin(shooter.angle), dz1 = Math.cos(shooter.angle);
-          const dot = dx1 * w1.nx + dz1 * w1.nz;
-          const rdx = dx1 - 2 * dot * w1.nx, rdz = dz1 - 2 * dot * w1.nz;
+        let left = funIs('pinpon') ? (Math.random() < 0.5 ? 2 : 3) : hasBounce ? 1 : 0, wc = w1, ac = ang;
+        while (!hitTargetId && left-- > 0 && wc.t > 0.05) {
+          const dx1 = Math.sin(ac), dz1 = Math.cos(ac);
+          const dot = dx1 * wc.nx + dz1 * wc.nz;
+          const rdx = dx1 - 2 * dot * wc.nx, rdz = dz1 - 2 * dot * wc.nz;
           const rAngle = Math.atan2(rdx, rdz);
-          const sx2 = w1.x + w1.nx * 0.03, sz2 = w1.z + w1.nz * 0.03;
+          const sx2 = wc.x + wc.nx * 0.03, sz2 = wc.z + wc.nz * 0.03;
           const w2 = rayArena(sx2, sz2, rAngle, half, arenaTgt);
           let bestT2 = w2.t;
           alivePlayers.forEach(target => {
             if (isAlly(shooter, target)) return; // takım arkadaşı vurulmaz, mermi içinden geçer
-            const tHit = rayCircleThick(sx2, sz2, rAngle, target.x, target.z, HIT_RADIUS, extraPad);
+            const tHit = rayCircleThick(sx2, sz2, rAngle, target.x, target.z, hitR(target), extraPad);
             if (tHit !== null && tHit < bestT2) { bestT2 = tHit; hitTargetId = target.id; }
           });
           const seg2Dur = bestT2 / speed;
           endX = sx2 + rdx * bestT2; endZ = sz2 + rdz * bestT2;
           path.push({ sx: sx2, sz: sz2, ex: endX, ez: endZ, angle: rAngle, tStart: totalDur, dur: seg2Dur });
-          totalDur += seg2Dur;
+          totalDur += seg2Dur; wc = w2; ac = rAngle;
         }
 
         const blastVictims = [];
@@ -4724,8 +5020,8 @@
 
         shots.push({
           shooterId: shooter.id,
-          slot: shooter.slot,
-          sx: shooter.x, sz: shooter.z, angle: shooter.angle,
+          slot: shooter.slot, k,
+          sx: shooter.x, sz: shooter.z, angle: ang,
           ex: endX, ez: endZ,
           dur: totalDur,
           path,
@@ -4736,6 +5032,7 @@
           hasPierce,
           hasSpeed: (up === 'speed'),
           hasBig: (up === 'big')
+        });
         });
       });
 
@@ -4752,9 +5049,12 @@
       const killed = new Set();
       const killOrder = [];
 
-      hitEvents.forEach(ev => {
+      const queue = hitEvents.slice(), wish = [];
+      let bossHp = bossOn() ? state.fun.hp : 0, bossHit = false;
+      const onHit = ev => {
         const tp = state.players.find(pl => pl.id === ev.targetId);
         if (!tp || killed.has(tp.id)) return;
+        if (isBoss(tp)) { if (bossHit) return; bossHit = true; bossHp--; if (bossHp > 0) return; } // bir atışta en fazla bir can gider
         if (tp.upgrade === 'vest' && !shieldBroken.has(tp.id)) {
           shieldBroken.add(tp.id);
           tp.upgrade = null;
@@ -4762,7 +5062,13 @@
         }
         killed.add(tp.id);
         killOrder.push(ev);
-      });
+        if (funIs('dilek')) {
+          wish.push({ id: tp.id, t: ev.time });
+          wishShots(tp, ev.time, killed, half).forEach(w => { shots.push(w); if (w.hitTargetId) { const e2 = { time: w.dur, shooterId: tp.id, targetId: w.hitTargetId, isBlast: false }; hitEvents.push(e2); queue.push(e2); } });
+          queue.sort((a, b) => a.time - b.time);
+        }
+      };
+      while (queue.length) onHit(queue.shift());
 
       // Kimse kalmadıysa ve iki mermi aynı anda vardıysa el berabere (tur iptal)
       const lastTwoDown = killed.size > 0 && alivePlayers.every(p => killed.has(p.id));
@@ -4779,7 +5085,8 @@
         const sp = killOrder.map(k => shots.find(sh => sh.shooterId === k.shooterId).hasSpeed);
         if (sp[0] === sp[1] && killOrder[1].time - killOrder[0].time < 0.06) {
           duel = { ids: alivePlayers.map(p => p.id), goAt: 5.4 + Math.random() };
-          killed.clear();
+          killed.clear(); wish.length = 0;
+          for (let i = shots.length - 1; i >= 0; i--) if (shots[i].wish) shots.splice(i, 1);
         }
       }
 
@@ -4789,13 +5096,20 @@
       let resetAll = false;
       let winnerId = null;
       let deadVictory = false;
-      const eliminatedNames = [];
+      const eliminatedNames = [], bossDead = bossOn() && killed.has(state.fun.boss);
+      let banner = '', pts = 1;
 
       if (duel) {
         outcome = 'duel';
       } else if (!anyHit) {
         outcome = 'miss';
         nextShrink = Math.min(ARENA_STAGES.length - 1, state.shrinkIdx + 1);
+      } else if (bossDead) { // son vuruşu yapan puanı alır
+        killed.forEach(id => { const q = state.players.find(p => p.id === id); if (q) q.alive = false; });
+        const w = state.players.find(p => p.id === killOrder.find(k => k.targetId === state.fun.boss).shooterId);
+        outcome = 'point'; banner = '👑 BOSS DEVRİLDİ!'; givePoint(w); winnerId = w.id; nextShrink = 0; resetAll = true;
+      } else if (bossHit && !killed.size) {
+        outcome = 'elim'; banner = '👑 BOSS VURULDU!';
       } else if (killed.size === 0 && shieldBroken.size > 0) {
         outcome = 'cancel';
       } else if (deadHeat) {
@@ -4809,7 +5123,8 @@
         if (survivors.length === 1 || (teamOn() && survivors.length && survivors.every(p => p.team === survivors[0].team))) {
           outcome = 'point';
           const winner = survivors[0];
-          givePoint(winner);
+          if (bossOn()) { pts = 2; banner = '👑 BOSS KAZANDI!'; }
+          givePoint(winner, pts);
           winnerId = winner.id;
           nextShrink = 0; resetAll = true;
         } else if (survivors.length === 0 && killOrder.length > 0) {
@@ -4836,9 +5151,9 @@
         summaryText = `${w ? w.name : 'Oyuncu'} önce vurdu · ${teamOn() && w ? sideName(w) + ' ' : ''}+1 Puan!`;
       } else if (outcome === 'point') {
         const w = state.players.find(p => p.id === winnerId);
-        summaryText = `${w ? sideName(w) : 'Kazanan'} +1 puan aldı!`;
+        summaryText = `${w ? sideName(w) : 'Kazanan'} ${bossDead ? 'son vuruşu yaptı · ' : ''}+${pts} puan aldı!`;
       } else if (outcome === 'elim') {
-        summaryText = `${eliminatedNames.join(', ')} elendi · Aynı boyutta devam`;
+        summaryText = (eliminatedNames.length ? `${eliminatedNames.join(', ')} elendi · Aynı boyutta devam` : '') + (bossHit ? `${eliminatedNames.length ? ' · ' : ''}Boss'un ${bossHp} canı kaldı${bossHp <= state.fun.max / 2 ? ', öfkelendi!' : ''}` : '');
       } else if (outcome === 'cancel') {
         summaryText = deadHeat ? 'Aynı anda vurdunuz — alan aynı' : 'Çelik Yelek isabeti savuşturdu!';
       }
@@ -4861,6 +5176,7 @@
         killedIds: Array.from(killed),
         duel,
         awards: pickAwards(playersState),
+        banner, wish, bossHp: bossOn() ? bossHp : undefined,
         titles: duel ? [] : pickTitles(shots, alivePlayers, killed, killOrder, shieldBroken, deadHeat, half),
         playersState
       };
@@ -4876,20 +5192,22 @@
         state.phase = 'STEALTH_WAIT';
       } else if (state.mode === 'host') {
         state.phase = 'STEALTH_WAIT';
+        if (funIs('patates')) { state.fireData = bombResult(); broadcast({ type: 'FIRE_RESULT', fireData: state.fireData }); beginFirePhase(); return; }
         broadcast({ type: 'REQ_FINAL' });
         const rid = state.roundId, t0 = performance.now();
         const waitFinal = () => {
           if (state.phase !== 'STEALTH_WAIT' || state.roundId !== rid || state.mode !== 'host') return;
           const pending = getAlivePlayers().some(p => p.id !== state.myId && !p._finalOk);
           if (pending && performance.now() - t0 < 600) { setTimeout(waitFinal, 40); return; }
-          broadcast({ type: 'REVEAL', players: cleanPlayers(state.players) });
-          beginRevealPhase(state.players);
+          const ev = planEvent();
+          broadcast({ type: 'REVEAL', players: cleanPlayers(state.players), ev });
+          beginRevealPhase(state.players, ev);
         };
         setTimeout(waitFinal, 80);
       }
     }
 
-    function beginRevealPhase(playersSnap) {
+    function beginRevealPhase(playersSnap, ev = null) {
       if (playersSnap && playersSnap.length) {
         playersSnap.forEach(sp => {
           const p = state.players.find(x => x.id === sp.id);
@@ -4897,6 +5215,7 @@
         });
       }
       hideOrbs();
+      state.ev = ev && ev.to ? { to: ev.to, obs: Array.isArray(ev.obs) ? ev.obs : null } : null; state.flash = null;
       state.phase = 'REVEAL';
       state.timer = getTiming().reveal;
       state.lastSec = Math.ceil(state.timer);
@@ -4936,22 +5255,23 @@
 
     const NEAR_SHOT = 0.75; // sn: bundan kısa süren yakın çekim göz yorar
     function beginFirePhase() {
+      if (state.fireData && state.fireData.bomb) { beginBoom(); return; }
       state.phase = 'FIRE'; state.shotElapsed = 0; state.hitstop = 0; state.impactDone = false;
       const hitCount = (state.fireData?.shots || []).filter(s => s.hitTargetId).length;
-      state.killcam = (hitCount === 1);
+      state.killcam = hitCount === 1 && !(state.fireData.wish || []).length;
       aimLines.forEach(l => l.grp.visible = false);
       bullets.forEach(b => b.visible = false);
 
       state.fireData.shots.forEach(s => {
-        const b = bullets[s.slot % SLOT_COLORS.length];
-        b.visible = true;
+        const b = bulletAt(s.slot, num(s.k));
+        b.visible = !s.wish;
         armBullet(b, s.shooterId, s.hasBig);
         if (s.hasPierce) b.userData.edge.visible = true;
         s._p = 0;
-        b.position.set(s.sx, MUZZLE_Y, s.sz);
+        b.position.set(s.sx, muzzleY(), s.sz);
         b.rotation.y = s.angle;
         const f = activeFigs.get(s.shooterId);
-        if (f) f.recoil = 1;
+        if (f && !s.wish) f.recoil = 1;
         s._d = 0; s._hit = false;
       });
       sfx.fire();
@@ -5171,11 +5491,11 @@
       camera.position.copy(camPosT); camLookCur.copy(camLookT);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       if (state.mode === 'host' && d.landed && d.landed === d.fires.length && d.t > d.endAt) {
-        const w = d.pl.find(p => p.id === d.first), dead = d.fires.map(f => d.pl.find(p => p.id !== f.id).id);
+        const w = d.pl.find(p => p.id === d.first), dead = d.fires.map(f => d.pl.find(p => p.id !== f.id).id), wp = isBoss(w) ? 2 : 1;
         const fd = {
           outcome: 'dead_victory', duel: true, resetAll: true, nextShrink: 0, winnerId: w.id, killedIds: dead,
-          summaryText: d.foul ? `Rakibi iki kez erken bastı · ${w.name} +1 puan!` : `${w.name} önce ateş etti · +1 puan!`,
-          playersState: state.players.map(p => ({ id: p.id, score: p.score + (!p.spec && isAlly(w, p) ? 1 : 0), alive: p.alive && !dead.includes(p.id), upgrade: p.upgrade }))
+          summaryText: d.foul ? `Rakibi iki kez erken bastı · ${w.name} +${wp} puan!` : `${w.name} önce ateş etti · +${wp} puan!`,
+          playersState: state.players.map(p => ({ id: p.id, score: p.score + (p.spec ? 0 : bossOn() ? (p.id === w.id ? wp : 0) : isAlly(w, p) ? 1 : 0), alive: p.alive && !dead.includes(p.id), upgrade: p.upgrade }))
         };
         const lost = d.pl.find(p => p.id !== d.first);
         tally(w.id, 'duels'); tally(w.id, 'kills'); tally(w.id, 'v:' + lost.id); if (matchStats) matchStats.firstDone = false;
@@ -5209,9 +5529,9 @@
       } else if (fd.outcome === 'cancel') {
         showBanner((fd.shieldBrokenIds?.length && !fd.killedIds?.length) ? 'YELEK KIRILDI' : 'TUR İPTAL', fd.summaryText || 'Karşılıklı vuruş — alan aynı', 1800);
       } else if (fd.outcome === 'elim') {
-        showBanner('ELENDİ!', fd.summaryText || 'Aynı harita boyutuyla devam', 1900);
+        showBanner(fd.banner || 'ELENDİ!', fd.summaryText || 'Aynı harita boyutuyla devam', 1900);
       } else {
-        showBanner('PUAN!', fd.summaryText || 'Harita sıfırlanıyor', 2000);
+        showBanner(fd.banner || 'PUAN!', fd.summaryText || 'Harita sıfırlanıyor', 2000);
       }
       // Unvan varsa okunacak kadar beklet
       if (showTitles(fd.titles)) {
@@ -5291,14 +5611,16 @@
       starters.forEach((p, i) => { p.x = 0; p.z = 0; p.angle = (i / starters.length) * Math.PI * 2; });
 
       const { shape, obstacles } = pickDesign(nextShrinkIdx);
-      const orbs = pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape));
+      const fun = pickFun(nextShrinkIdx, isFreshRound);
+      const orbs = fun && FUN[fun.id].no ? [] : pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape), fun);
       const themeIdx = isFreshRound ? Math.floor(Math.random() * THEMES.length) : activeThemeIdx;
       const bannerText = fd.outcome === 'elim' ? `${ARENA_STAGES[nextShrinkIdx]}m DEVAM` : (isFreshRound ? 'YENİ RAUND' : '');
       const bannerSub = fd.outcome !== 'elim' ? '' : teamOn() ? `Hayatta: ${TEAMS[0].name} ${aliveIn(0)} - ${aliveIn(1)} ${TEAMS[1].name}` : `${getAlivePlayers().length} kişi hayatta · Puan için sona kal!`;
+      if (fun && fun.id === 'boss') fun.first = isFreshRound;
       if (state.mode === 'host') {
-        broadcast({ type: 'ROUND_START', roundId: nextRound, shrinkIdx: nextShrinkIdx, isShrink, bannerText, bannerSub, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape });
+        broadcast({ type: 'ROUND_START', roundId: nextRound, shrinkIdx: nextShrinkIdx, isShrink, bannerText, bannerSub, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape, fun });
       }
-      beginRound(nextRound, nextShrinkIdx, isShrink, bannerText, bannerSub, orbs, obstacles, themeIdx, shape);
+      beginRound(nextRound, nextShrinkIdx, isShrink, bannerText, bannerSub, orbs, obstacles, themeIdx, shape, fun);
     }
 
     /* =========================================================================
@@ -5331,7 +5653,7 @@
     });
     canvas.addEventListener('mousedown', (e) => {
       sfx.unlock();
-      if (state.phase === 'STEALTH' && e.button === 0) {
+      if (state.phase === 'STEALTH' && e.button === 0 && !funIs('patates')) {
         const me = getMe();
         if (me && me.alive) {
           me.locked = !me.locked;
@@ -5577,7 +5899,8 @@
       if (p.jc !== undefined) { if (A.jseen !== undefined && p.jc !== A.jseen) figJump(fig); A.jseen = p.jc; }
       if (p.wc !== undefined) { if (A.wseen !== undefined && p.wc !== A.wseen) figWave(fig, p.wc % 2 ? 'R' : 'L'); A.wseen = p.wc; }
       fig.root.position.set(p.x, 0, p.z); fig.root.rotation.y = p.angle;
-      fig.shieldHalo.visible = (p.upgrade === 'vest' && p.alive);
+      { const w = sizeOf(p), c = fig.root.scale.x; if (c !== w) fig.root.scale.setScalar(Math.abs(c - w) < 0.004 ? w : lerp(c, w, 1 - Math.exp(-dt * 9))); }
+      fig.shieldHalo.visible = (upNow(p) === 'vest' && p.alive);
       if (fig.recoil > 0) { A.puff = 1; fig.recoil = 0; }
       if (fig.fur) fig.fur.visible = _figV.copy(camera.position).sub(fig.root.position).lengthSq() < 150;
 
@@ -5591,6 +5914,7 @@
         const s = 1 + Math.sin((1 - fig.popTimer / 0.45) * Math.PI) * 0.22;
         b.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
       }
+      { const w = headOf(); fig._hd = lerp(fig._hd || 1, w, 1 - Math.exp(-dt * 9)); if (Math.abs(fig._hd - w) < 0.004) fig._hd = w; fig.B.head.scale.setScalar(fig._hd); }
       if (dead) { fig.hitAnim = Math.min(1, fig.hitAnim + dt * 0.95); deathPose(fig, p, fig.hitAnim); }
       else if (victory) victoryDance(fig, p, t, sstep(0.1, 0.95, A.w.vic));
     }
@@ -5710,10 +6034,12 @@
         camera.fov = lerp(camera.fov, 38, dt * 4); camera.updateProjectionMatrix();
       } else if (state.phase === 'ORB_PREVIEW') {
         state.timer = Math.max(0, state.timer - dt);
-        document.getElementById('hudPhaseText').textContent = 'UPGRADE ÇIKTI';
+        const intro = state.timer > state.orbTime;
+        if (!intro && state.orbBanner) { const f = state.orbBanner; state.orbBanner = null; f(); }
+        document.getElementById('hudPhaseText').textContent = intro ? 'TUR BAŞLIYOR' : 'UPGRADE ÇIKTI';
         document.getElementById('hudPhaseText').style.color = '#c48823';
         document.getElementById('hudTimer').textContent = state.timer.toFixed(1);
-        document.getElementById('hudTimerBar').style.width = `${(state.timer / getTiming().preview) * 100}%`;
+        document.getElementById('hudTimerBar').style.width = `${clamp(intro ? (state.timer - state.orbTime) / (state.fastMode ? 2 : 2.6) : state.timer / getTiming().preview, 0, 1) * 100}%`;
         document.getElementById('hudTimerBar').style.backgroundColor = '#c48823';
         const me = getMe();
         const myFig = me ? activeFigs.get(me.id) : null;
@@ -5725,7 +6051,7 @@
         if (state.phase === 'STEALTH') {
           state.timer = Math.max(0, state.timer - dt);
           const sec = Math.ceil(state.timer);
-          if (sec < state.lastSec && sec >= 1) { state.lastSec = sec; sfx.tick(sec <= 3); }
+          if (sec < state.lastSec && sec >= 1) { state.lastSec = sec; if (!funIs('patates')) sfx.tick(sec <= 3); }
           netTick(dt);
         }
         document.getElementById('hudPhaseText').textContent = (getMe() || {}).alive ? 'SAKLAN VE NİŞAN AL' : 'YER SEÇİYORLAR';
@@ -5734,7 +6060,7 @@
         document.getElementById('hudTimerBar').style.width = `${(state.timer / tm.stealth) * 100}%`;
         document.getElementById('hudTimerBar').style.backgroundColor = state.timer <= 3 ? '#c45742' : '#6f8a75';
 
-        const inArena = (x, z) => keepInside(x, z, state.arenaSize, arenaCur);
+        const inArena = (x, z) => keepInside(x, z, state.arenaSize, arenaCur, PLAYER_RADIUS * 0.65 * Math.max(1, sizeOf(getMe() || {})));
         const me = getMe();
         let moving = false;
 
@@ -5746,23 +6072,31 @@
           if (keys['KeyS'] || keys['arrowdown']) mz += 1;
           if (keys['KeyA'] || keys['arrowleft']) mx -= 1;
           if (keys['KeyD'] || keys['arrowright']) mx += 1;
-          if (mx || mz) {
-            const l = Math.hypot(mx, mz) * (keys['ShiftLeft'] || keys['ShiftRight'] ? 2.4 : 1); // Shift: yavaş yürü
-            const n1 = inArena(me.x + (mx / l) * MOVE_SPEED * dt, me.z + (mz / l) * MOVE_SPEED * dt);
+          if (funIs('ters')) { mx = -mx; mz = -mz; }
+          if (roll > 1.57) { mx = -mx; mz = -mz; } // baş aşağı: tuşlar ekrana göre
+          const l0 = Math.hypot(mx, mz) || 1, sp0 = MOVE_SPEED * speedOf(me) / (keys['ShiftLeft'] || keys['ShiftRight'] ? 2.4 : 1) / l0;
+          let ux = mx * sp0, uz = mz * sp0;
+          if (funIs('buz')) { const k = 1 - Math.exp(-dt * 1.7); ux = me.vx = lerp(me.vx || 0, ux, k); uz = me.vz = lerp(me.vz || 0, uz, k); }
+          if (funIs('ruzgar') && stealthPassed() > 0.6) { const a = windAngle(); ux += Math.sin(a) * 2.9; uz += Math.cos(a) * 2.9; }
+          if (Math.abs(ux) + Math.abs(uz) > 0.02) {
+            const ox = me.x, oz = me.z; // Shift: yavaş yürü
+            const n1 = inArena(me.x + ux * dt, me.z + uz * dt);
             const col = resolveObstacleCollision(n1.x, n1.z, PLAYER_RADIUS), n2 = inArena(col.x, col.z);
             me.x = n2.x; me.z = n2.z;
-            moving = true;
+            moving = !!(mx || mz);
+            if (funIs('buz') && dt > 0) { me.vx = (me.x - ox) / dt; me.vz = (me.z - oz) / dt; }
             checkOrbPickup(me);
           }
           if (!me.locked) {
             raycaster.setFromCamera(mouseNDC, camera);
             if (raycaster.ray.intersectPlane(floorPlane, hitPt)) {
               me.angle = Math.atan2(hitPt.x - me.x, hitPt.z - me.z);
+              if (funIs('sarhos')) me.angle += Math.sin(t * 2.4) * 0.42 + Math.sin(t * 4.1 + 1) * 0.2;
             }
           }
           const myLine = aimLines[me.slot % SLOT_COLORS.length];
           myLine.grp.visible = true;
-          updateAimLineVis(myLine, me.x, me.z, me.angle, state.arenaSize, me.locked, SLOT_COLORS[me.slot % SLOT_COLORS.length].hex, me.upgrade === 'bounce');
+          updateAimLineVis(myLine, me.x, me.z, me.angle, state.arenaSize, me.locked, SLOT_COLORS[me.slot % SLOT_COLORS.length].hex, bounces(me), barrels(me)); if (funIs('patates')) myLine.grp.visible = false;
           const myFig = activeFigs.get(me.id);
           if (myFig) {
             myFig.root.visible = true;
@@ -5772,7 +6106,7 @@
         }
 
         // İzleyici modu yumuşak lerp
-        if (me && (!me.alive || teamOn())) {
+        if (me && (!me.alive || teamOn() || bossOn() || funIs('patates'))) {
           const blend = 1 - Math.exp(-dt * 14);
           state.players.forEach(p => {
             const fig = activeFigs.get(p.id);
@@ -5787,12 +6121,29 @@
             p.ra += Math.atan2(Math.sin(ga - p.ra), Math.cos(ga - p.ra)) * blend;
             const isMoving = Math.hypot(p.rx - ox, p.rz - oz) > dt * 0.6;
             fig.root.visible = true;
-            animFig(fig, { x: p.rx, z: p.rz, angle: p.ra, upgrade: p.upgrade, alive: true, locked: p.locked, jc: p.jc || 0, wc: p.wc || 0 }, isMoving, dt, t);
+            animFig(fig, { id: p.id, x: p.rx, z: p.rz, angle: p.ra, upgrade: p.upgrade, alive: true, locked: p.locked, jc: p.jc || 0, wc: p.wc || 0 }, isMoving, dt, t);
             line.grp.visible = true;
-            updateAimLineVis(line, p.rx, p.rz, p.ra, state.arenaSize, p.locked, SLOT_COLORS[p.slot % SLOT_COLORS.length].hex, p.upgrade === 'bounce');
+            updateAimLineVis(line, p.rx, p.rz, p.ra, state.arenaSize, p.locked, SLOT_COLORS[p.slot % SLOT_COLORS.length].hex, bounces(p), barrels(p)); if (funIs('patates')) line.grp.visible = false;
           });
         }
 
+        if (state.phase === 'STEALTH' && state.mode === 'host') {
+          if (funIs('patates')) stepBomb();
+          while (funIs('flas') && state.flashN < 2 && stealthPassed() / tm.stealth >= state.fun.f[state.flashN]) {
+            state.flashN++; const list = getAlivePlayers().map(p => ({ id: p.id, x: p.x, z: p.z, angle: p.angle })); broadcast({ type: 'FLASH', list }); showFlash(list);
+          }
+        }
+        if (state.flash) {
+          const on = simTime < state.flash.until && state.phase === 'STEALTH';
+          state.flash.list.forEach(q => { const f = activeFigs.get(q.id); if (!f) return; f.root.visible = on; if (on) animFig(f, { id: q.id, x: num(q.x), z: num(q.z), angle: num(q.angle), alive: true }, false, dt, t); });
+          if (!on) state.flash = null;
+        }
+        if (funIs('patates')) { // süre gösterilmez, yalnızca kimde olduğu
+          const mine = state.fun.bomb === state.myId, h = state.players.find(p => p.id === state.fun.bomb), T = document.getElementById('hudTimer'), P = document.getElementById('hudPhaseText'), bar = document.getElementById('hudTimerBar');
+          P.textContent = mine ? 'BİRİNE DOKUN' : 'BOMBA KİMDE?'; P.style.color = '#c45742';
+          T.textContent = mine ? '💣 BOMBA SENDE!' : '💣 ' + (h ? h.name : ''); T.style.color = mine ? '#e2261c' : '';
+          bar.style.width = '100%'; bar.style.backgroundColor = '#c45742';
+        }
         camPosT.copy(fittedCamPos); camLookT.copy(fittedCamTarget);
         camera.fov = lerp(camera.fov, 38, dt * 4); camera.updateProjectionMatrix();
         if (state.phase === 'STEALTH' && state.timer <= 0) finishStealth();
@@ -5801,6 +6152,7 @@
         state.timer = Math.max(0, state.timer - dt);
         const sec = Math.ceil(state.timer);
         if (sec < state.lastSec && sec >= 1) { state.lastSec = sec; sfx.tick(true); }
+        stepEvent(tm.reveal - state.timer);
         document.getElementById('hudPhaseText').textContent = 'HERKES GÖRÜNDÜ';
         document.getElementById('hudPhaseText').style.color = '#c48823';
         document.getElementById('hudTimer').textContent = state.timer.toFixed(1);
@@ -5810,7 +6162,7 @@
         getAlivePlayers().forEach(p => {
           const l = aimLines[p.slot % SLOT_COLORS.length];
           l.grp.visible = true;
-          updateAimLineVis(l, p.x, p.z, p.angle, state.arenaSize, true, SLOT_COLORS[p.slot % SLOT_COLORS.length].hex, p.upgrade === 'bounce');
+          updateAimLineVis(l, p.x, p.z, p.angle, state.arenaSize, true, SLOT_COLORS[p.slot % SLOT_COLORS.length].hex, bounces(p), barrels(p));
           const f = activeFigs.get(p.id);
           if (f) animFig(f, p, false, dt, t);
         });
@@ -5829,7 +6181,8 @@
         else state.shotElapsed += dt * ((state.killcam && !state.impactDone) ? (state.nearCam ? Math.min(slow, Math.max(0.005, minHitDur / 0.6)) : slow) : 1.0);
 
         shots.forEach(s => {
-          const b = bullets[s.slot % SLOT_COLORS.length];
+          const b = bulletAt(s.slot, num(s.k));
+          if (s.wish) { if (state.shotElapsed < s.t0) return; if (!s._on) { s._on = true; b.visible = true; sfx.fire(); } }
           while (s.hasPierce && s._p < s.pierced.length - 1 && state.shotElapsed >= s.pierced[s._p].time) { // sonuncusu asıl vuruş anında
             const h = s.pierced[s._p++], ta = s.path[0].angle;
             fxSlash(s.sx + Math.sin(ta) * (h.d + 0.6), s.sz + Math.cos(ta) * (h.d + 0.6), ta);
@@ -5839,10 +6192,10 @@
             if (state.shotElapsed >= s.path[i].tStart) seg = s.path[i];
           }
           const tt = clamp((state.shotElapsed - seg.tStart) / Math.max(0.001, seg.dur), 0, 1);
-          b.position.set(lerp(seg.sx, seg.ex, tt), MUZZLE_Y, lerp(seg.sz, seg.ez, tt));
+          b.position.set(lerp(seg.sx, seg.ex, tt), muzzleY(), lerp(seg.sz, seg.ez, tt));
           b.rotation.y = seg.angle;
           if (b.userData.shape && b.userData.shape.userData.spin) b.userData.shape.rotation[b.userData.shape.userData.spin] = state.shotElapsed * 16;
-          b.userData.tail.scale.z = clamp((Math.hypot(b.position.x - seg.sx, b.position.z - seg.sz) - 0.4) / 1.45, 0.001, 1.7); // iz sekme noktasından geriye taşmaz
+          b.userData.tail.scale.z = clamp((Math.hypot(b.position.x - (s.curve ? s.sx : seg.sx), b.position.z - (s.curve ? s.sz : seg.sz)) - 0.4) / 1.45, 0.001, 1.7); // iz sekme noktasından geriye taşmaz
           if (s.hasBig) { b.userData.rocket.rotation.z = state.shotElapsed * 5; const q = 0.85 + Math.random() * 0.35; b.userData.flame.scale.set(q, q, 0.8 + Math.random() * 0.5); }
           if (state.impactDone || s._hit) return;
           // Füze dumanı: kat edilen yola göre bırakılır, ağır çekimde de aynı sıklıkta görünür
@@ -5855,6 +6208,8 @@
           if (state.shotElapsed >= s.dur) { s._hit = true; b.visible = false; fxImpact(charOf(s.shooterId), s.ex, s.ez, s.hasBig || s.hasBlast);
             if (s.hasBig) { for (let i = 0; i < 12; i++) { fxSmoke(s.ex, s.ez, 2.2, 1.4, 0.42); fxSmoke(s.ex, s.ez, 3, 1.2, 0.3, true); } sfx.boom(); } }
         });
+
+        (state.fireData.wish || []).forEach(w => { if (w._on || state.shotElapsed < w.t) return; w._on = true; const f = activeFigs.get(w.id), p = state.players.find(q => q.id === w.id); if (f && p) { deathStart(f, p); burst(p.x, MUZZLE_Y, p.z, 0xc48823, 16, 5); sfx.hit(); } });
 
         // Orijinal mermi yakın çekim kamerası (Killcam)
         if (state.nearCam) {
@@ -5900,21 +6255,28 @@
           }
           if (state.fireData.killedIds?.length > 0) {
             state.hitstop = 0.12; sfx.hit();
+            if (state.fireData.wish && state.fireData.wish.length) state.hitstop = 0;
             const dead = state.fireData.killedIds, order = shots.slice().sort((a, b) => a.dur - b.dur);
             [...new Set(dead.map(id => order.find(s => s.hitTargetId === id || s.blastVictims?.includes(id) || s.pierced?.some(h => h.id === id))).filter(Boolean).map(s => charOf(s.shooterId)))].forEach((c, i) => sfx.voice(c, 1, 0.35 + i * 0.3));
             state.fireData.killedIds.forEach(tid => {
               const tf = activeFigs.get(tid);
               const tp = state.players.find(pl => pl.id === tid);
-              if (tf && tp) deathStart(tf, tp);
+              if (tf && tp && !(tf.hitAnim > 0)) deathStart(tf, tp);
               if (tp) burst(tp.x, MUZZLE_Y, tp.z, 0xc48823, 20, 6);
             });
           } else {
             shots.forEach(s => burst(s.ex, MUZZLE_Y, s.ez, 0xd8cbb4, 8, 3.8));
           }
+          if (state.fireData.bossHp !== undefined && bossOn() && state.fireData.bossHp < state.fun.hp) { const p = state.players.find(isBoss), f = p && activeFigs.get(p.id); if (f && state.fireData.bossHp > 0) f.A.flinch = 1; if (p) burst(p.x, 1.4, p.z, 0xe0aa35, 22, 6); shake = 0.4; sfx.shieldBreak(); state.fun.hp = Math.max(0, num(state.fireData.bossHp)); }
           state.timer = state.fastMode ? 0.65 : 0.95;
         }
         getAlivePlayers().forEach(p => { const f = activeFigs.get(p.id); if (f) animFig(f, p, false, dt, t); });
         if (state.impactDone) { state.timer -= dt; if (state.timer <= 0) beginOutcome(); }
+      } else if (state.phase === 'BOOM') {
+        state.timer -= dt;
+        state.players.forEach(p => { const f = activeFigs.get(p.id); if (f && f.root.visible) animFig(f, p, false, dt, t); });
+        camPosT.copy(fittedCamPos); camLookT.copy(fittedCamTarget);
+        if (state.timer <= 0) beginOutcome();
       } else if (state.phase === 'DUEL' && duel) {
         duelStep(dt, t);
       } else if (state.phase === 'OUTCOME') {
@@ -5961,6 +6323,7 @@
       camera.position.lerp(camPosT, Math.min(1, dt * spd));
       camLookCur.lerp(camLookT, Math.min(1, dt * spd));
       camera.lookAt(camLookCur);
+      funFrame(dt);
     }
 
     // Geçen gerçek süreyi küçük adımlarla işle (düşük FPS'te süre kaymaz)
@@ -6025,10 +6388,17 @@
         state.fastMode = !state.fastMode;
         updateFastModeUI();
         if (state.mode === 'host') {
-          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
         }
       });
     });
+
+    document.querySelectorAll('.fun-toggle').forEach(btn => btn.addEventListener('click', () => {
+      sfx.unlock(); sfx.click();
+      if (state.mode === 'guest') return;
+      state.funMode = !state.funMode; updateFunUI();
+      if (state.mode === 'host') broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
+    }));
 
     document.querySelectorAll('.char-pill').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -6061,7 +6431,7 @@
         const me = getMe();
         if (me) me.char = state.myChar;
         refreshPreview(); pickVoice(state.myChar); saveProfile();
-        if (state.mode === 'host') { broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize }); renderLobbySlots(); }
+        if (state.mode === 'host') { broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize }); renderLobbySlots(); }
         else if (state.mode === 'guest') { sendTo(guestConn, { type: 'CHAR_UPDATE', char: state.myChar }); }
       });
     });
@@ -6073,7 +6443,7 @@
         state.winScore = Number(btn.dataset.winscore);
         updateWinScoreUI();
         if (state.mode === 'host') {
-          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+          broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
         }
       });
     });
@@ -6087,7 +6457,7 @@
       const me = getMe();
       if (me) me.name = val;
       if (state.mode === 'host') {
-        broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+        broadcast({ type: 'LOBBY_UPDATE', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
         renderLobbySlots();
       } else if (state.mode === 'guest') {
         sendTo(guestConn, { type: 'NAME_UPDATE', name: val });
@@ -6133,7 +6503,7 @@
       if (!readyToStart()) return;
       sfx.click();
       seatEveryone();
-      broadcast({ type: 'START_MATCH', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+      broadcast({ type: 'START_MATCH', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
       startMatchLocal(true);
     });
     document.getElementById('btnJoinRoom').addEventListener('click', () => joinRoom(document.getElementById('joinCodeInput').value));
@@ -6178,7 +6548,7 @@
         placeFree();
         if (!readyToStart()) { hostBackToLobby(); showNotice('Takımlar Eksik', 'Her takımda en az 1 kişi olmalı. Lobiye dönüldü.'); return; }
         seatEveryone();
-        if (state.mode === 'host') broadcast({ type: 'MATCH_RESET', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, teamSize: state.teamSize });
+        if (state.mode === 'host') broadcast({ type: 'MATCH_RESET', players: cleanPlayers(state.players), winScore: state.winScore, fastMode: state.fastMode, funMode: state.funMode, teamSize: state.teamSize });
         startMatchLocal(true);
       }
     });
