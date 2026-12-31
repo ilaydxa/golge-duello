@@ -838,7 +838,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v22-';
+    const PEER_PREFIX = 'golge-duello-3d-v23-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3880,21 +3880,40 @@
       if (!on) { discoSrc.g.gain.setTargetAtTime(0, c.currentTime, 0.18); discoSrc.n.stop(c.currentTime + 1); discoSrc = null; return; }
       discoSrc.g.gain.setTargetAtTime(sfx.muted ? 0 : DISCO_VOL, c.currentTime, 0.12);
     }
-    const DISCO_AT = 0.33, DISCO_VOL = 0.13;
+    const DISCO_AT = 0.33, DISCO_VOL = 0.06;
     // Saklanmadan önceki dans: herkes ortada halka olur, vuruşlarda zıplar, sonra merkeze döner (gerçek yerler hiç değişmez)
     const danceOn = () => funIs('disko') && state.phase === 'ORB_PREVIEW' && state.timer > state.orbTime && state.timer <= state.orbTime + state.danceTime;
     let danceBeat = -1;
+    // Dans ederken yürünür: yerler state.dance içinde durur (oyundaki yerden ayrı), bitince herkes merkeze döner, saklanma eşit başlar
+    const danceFit = (x, z) => { let q = keepInside(x, z, state.arenaSize, arenaCur); q = resolveObstacleCollision(q.x, q.z, PLAYER_RADIUS); return keepInside(q.x, q.z, state.arenaSize, arenaCur); };
+    function danceMsg(id, x, z) { const d = state.dance && state.dance.get(id); if (d) { const q = danceFit(num(x), num(z)); d.tx = q.x; d.tz = q.z; } }
     function stepDance(dt, t) {
-      const al = getAlivePlayers(), left = state.timer - state.orbTime, k = sstep(0, 0.8, Math.min(left, state.danceTime - left)), R = Math.min(state.arenaSize * 0.27, 3.2);
+      const al = getAlivePlayers(), left = state.timer - state.orbTime, k = sstep(0, 1, Math.min(left, state.danceTime - left)), R = Math.min(state.arenaSize * 0.27, 3.2);
       const n = Math.floor(discoT / DISCO_BEAT), hit = n !== danceBeat; danceBeat = n;
+      if (!state.dance) state.dance = new Map(al.map((p, i) => { const a = i / al.length * Math.PI * 2, q = danceFit(Math.sin(a) * R, Math.cos(a) * R); return [p.id, { x: q.x, z: q.z, tx: q.x, tz: q.z, a: p.angle }]; }));
       al.forEach((p, i) => {
-        const f = activeFigs.get(p.id); if (!f) return;
-        const a = i / al.length * Math.PI * 2; let q = resolveObstacleCollision(Math.sin(a) * R, Math.cos(a) * R, PLAYER_RADIUS); q = keepInside(q.x, q.z, state.arenaSize, arenaCur);
-        const face = Math.sin(discoT * 0.9 + i * 1.7) * 0.9, turn = Math.atan2(Math.sin(face - p.angle), Math.cos(face - p.angle));
+        const f = activeFigs.get(p.id), d = state.dance.get(p.id); if (!f || !d) return;
+        let mx = 0, mz = 0;
+        if (p.id === state.myId) {
+          if (keys['KeyW'] || keys['arrowup']) mz -= 1;
+          if (keys['KeyS'] || keys['arrowdown']) mz += 1;
+          if (keys['KeyA'] || keys['arrowleft']) mx -= 1;
+          if (keys['KeyD'] || keys['arrowright']) mx += 1;
+          const v = MOVE_SPEED / (keys['ShiftLeft'] || keys['ShiftRight'] ? 2.4 : 1) / (Math.hypot(mx, mz) || 1) * dt;
+          if (mx || mz) { const q = danceFit(d.x + mx * v, d.z + mz * v); d.x = d.tx = q.x; d.z = d.tz = q.z; }
+        } else { mx = d.tx - d.x; mz = d.tz - d.z; const g = 1 - Math.exp(-dt * 14); d.x += mx * g; d.z += mz * g; if (Math.hypot(mx, mz) < 0.12) mx = mz = 0; }
+        const face = left < 1 ? p.angle : mx || mz ? Math.atan2(mx, mz) : Math.sin(discoT * 0.9 + i * 1.7) * 0.9;
+        d.a += Math.atan2(Math.sin(face - d.a), Math.cos(face - d.a)) * (1 - Math.exp(-dt * 9));
         f.root.visible = true;
-        if (hit && left > 0.9 && (n + i) % 2 === 0) figJump(f);
-        animFig(f, { ...p, x: lerp(p.x, q.x, k), z: lerp(p.z, q.z, k), angle: p.angle + turn * k, jc: undefined, wc: undefined }, false, dt, t);
+        if (hit && left > 1.1 && (n + i) % 2 === 0) figJump(f);
+        animFig(f, { ...p, x: lerp(p.x, d.x, k), z: lerp(p.z, d.z, k), angle: d.a, jc: undefined, wc: undefined }, false, dt, t);
       });
+      state.netAcc += dt;
+      if (state.netAcc >= 0.06) {
+        state.netAcc = 0; const me = state.dance.get(state.myId);
+        if (state.mode === 'guest') { if (me) sendTo(guestConn, { type: 'DANCE', x: me.x, z: me.z }); }
+        else if (state.mode === 'host') broadcast({ type: 'DANCE', l: [...state.dance].map(([id, d]) => [id, d.tx, d.tz]) });
+      }
     }
     function stepDisco(dt) {
       const on = discoOn(); stepMusic(on);
@@ -4432,6 +4451,8 @@
               applyRemoteInput(p, msg); p.locked = !!msg.locked; p.jc = num(msg.jc); p.wc = num(msg.wc);
               checkOrbPickup(p);
             }
+          } else if (msg.type === 'DANCE') {
+            danceMsg(gid, msg.x, msg.z);
           } else if (msg.type === 'DUEL_SHOT') {
             duelShot(gid, msg.rt, msg.rn);
           } else if (msg.type === 'DUEL_EARLY') {
@@ -4604,6 +4625,8 @@
               });
             }
             updateHud();
+          } else if (msg.type === 'DANCE') {
+            if (Array.isArray(msg.l)) msg.l.forEach(q => { if (Array.isArray(q) && q[0] !== state.myId) danceMsg(q[0], q[1], q[2]); });
           } else if (msg.type === 'ORB_TAKEN') {
             const p = state.players.find(pl => pl.id === msg.playerId);
             if (p) orbTakenEffects(p, num(msg.idx) | 0);
@@ -4916,7 +4939,7 @@
       if (card || ups.length) {
         state.phase = 'ORB_PREVIEW';
         const intro = card ? (state.fastMode ? 2 : 2.6) : 0;
-        state.danceTime = f && f.id === 'disko' ? (state.fastMode ? 10 : 15) : 0;
+        state.danceTime = f && f.id === 'disko' ? (state.fastMode ? 6 : 15) : 0; state.dance = null;
         state.timer = state.orbTime + state.danceTime + intro;
         if (state.danceTime && ups.length) { hideOrbs(); const say = state.orbBanner; state.orbBanner = () => { showOrbs(); say(); }; }
         if (!card) { state.orbBanner(); state.orbBanner = null; }
