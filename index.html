@@ -887,6 +887,18 @@
         hemi: 0xf2faf4, hemiInt: 0.92, hemiDarkInt: 0.54,
         sun: 0xe6f2e9, sunInt: 0.98, sunDarkInt: 0.68,
         rain: 0.0
+      },
+      {
+        id: 'snow', label: 'Karlı Köy',
+        bg: 0xc3d3e2, bgDark: 0x121a26,
+        floor: 0xdfe9f2, floorDark: 0x3b4553,
+        apron: 0xd3e0ec, apronDark: 0x3b4a61,
+        inf: 0xcfddea, infDark: 0x3a4962,
+        wall: 0xc9b3ab, wallDark: 0x5a4a48,
+        cope: 0xc6d8ea, copeDark: 0x64778f,
+        hemi: 0xeaf3ff, hemiInt: 0.82, hemiDarkInt: 0.5,
+        sun: 0xfff0dc, sunInt: 1.0, sunDarkInt: 0.66,
+        rain: 0.0
       }
     ];
 
@@ -1313,6 +1325,17 @@
             [0, -s].forEach(q => { box(ctx, x + q + 5 + b * 0.5, r * h + 5 + (1 - a) * 5, w - 10 - b, h - 10 - (1 - a) * 8, 32); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(92,104,84,0.22)'; ctx.lineWidth = 2.5; ctx.stroke(); });
           }
           speck(ctx, s);
+        }, 5, 5),
+        // Karlı Köy: donuk mavi taşlar, aralarında ve üstlerinde kar
+        makeTex(512, (ctx, s) => {
+          ctx.fillStyle = '#f7fafd'; ctx.fillRect(0, 0, s, s);
+          const n = 4, h = s / n, w = s / 3;
+          for (let r = 0; r < n; r++) for (let i = 0; i < 3; i++) {
+            const x = i * w + (r % 2) * w / 2, col = shade([203, 214, 225], 16);
+            [0, -s].forEach(q => { box(ctx, x + q + 8, r * h + 8, w - 16, h - 16, 24); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(120,140,164,0.22)'; ctx.lineWidth = 2.5; ctx.stroke(); });
+          }
+          for (let i = 0; i < 120; i++) { const x = R() * s, y = R() * s, q = 22 + R() * 58; for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) { const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, q); g.addColorStop(0, 'rgba(250,252,255,0.85)'); g.addColorStop(0.55, 'rgba(250,252,255,0.5)'); g.addColorStop(1, 'rgba(250,252,255,0)'); ctx.fillStyle = g; ctx.fillRect(x + ox - q, y + oy - q, q * 2, q * 2); } }
+          speck(ctx, s, 900);
         }, 5, 5)
       ];
     })();
@@ -1566,7 +1589,19 @@
       });
       glow(vMist, GLOW.soft, Y + 0.72, 1.9);
 
-      return [vClassic, vSunset, vNight, vMist];
+      // 4: Karlı Köy — kardan adam
+      const vSnow = new THREE.Group();
+      const snowM = softMat(0xeef4fa, 'felt', 0.95), knitR = softMat(0xb0443a, 'knit', 0.95), feltK = softMat(0x2b2f38, 'felt', 0.9), carrot = softMat(0xe07a2c, 'nut', 0.7), twig = softMat(0x5d4231, 'bark', 1);
+      [[0, 0.3, 0.4, 0.88], [0, 0.8, 0.29, 0.94], [0, 1.2, 0.225, 1]].forEach(([x, y, r, k]) => put(vSnow, new THREE.SphereGeometry(r, 30, 22), snowM, x, Y + y, 0, 1, k, 1));
+      put(vSnow, new THREE.TorusGeometry(0.2, 0.062, 12, 30), knitR, 0, Y + 1.03, 0).rotation.x = Math.PI / 2;
+      put(vSnow, roundBox(0.12, 0.34, 0.05, 0.02), knitR, 0.13, Y + 0.68, 0.27).rotation.set(-0.12, 0.3, 0.1);
+      put(vSnow, lathePts([[0, 0], [0.27, 0], [0.275, 0.03], [0.17, 0.05], [0.16, 0.24], [0.15, 0.28], [0, 0.285]], 28), feltK, 0, Y + 1.36, -0.02).rotation.set(-0.1, 0, 0.1);
+      put(vSnow, new THREE.TorusGeometry(0.163, 0.022, 10, 28), knitR, 0, Y + 1.43, -0.025).rotation.set(Math.PI / 2 - 0.1, 0.1, 0);
+      const nose = put(vSnow, new THREE.ConeGeometry(0.04, 0.24, 14), carrot, 0, Y + 1.19, 0.32); nose.rotation.x = Math.PI / 2;
+      [[-0.08, 1.27, 0.2], [0.08, 1.27, 0.2], [0, 0.92, 0.275], [0, 0.79, 0.288], [0, 0.66, 0.265]].forEach(([x, y, z], i) => put(vSnow, new THREE.SphereGeometry(i < 2 ? 0.026 : 0.031, 12, 10), feltK, x, Y + y, z));
+      [-1, 1].forEach(k => { const a = put(vSnow, new THREE.CylinderGeometry(0.014, 0.024, 0.5, 8), twig, k * 0.44, Y + 0.94, 0.02); a.rotation.z = -k * 1.05; const b = put(vSnow, new THREE.CylinderGeometry(0.009, 0.013, 0.17, 6), twig, k * 0.6, Y + 1.09, 0.02); b.rotation.z = -k * 0.25; });
+
+      return [vClassic, vSunset, vNight, vMist, vSnow];
     })();
 
     const pillarGeo = roundBox(1.16, WALL_HEIGHT + 0.2, 1.16, 0.12), pillarCap = roundBox(1.3, 0.12, 1.3, 0.12);
@@ -1647,12 +1682,19 @@
       m.renderOrder = 3; scene.add(m); return m;
     });
 
-    const weatherW = [1, 0, 0, 0];
+    // Kar: yakındaki taneler iri, uzaktakiler küçük; rüzgârla salınır
+    const snowLayers = [[700, 0.24], [190, 0.42]].map(([n, size]) => {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      const m = new THREE.Points(g, new THREE.PointsMaterial({ map: softDot, color: 0xffffff, size, transparent: true, opacity: 0, depthWrite: false, fog: false })); m.frustumCulled = false; scene.add(m);
+      return { m, d: Array.from({ length: n }, () => ({ x: spread(36), y: Math.random() * 15, z: spread(36), v: 0.9 + Math.random() * 0.8, p: Math.random() * 6.28, w: 0.25 + Math.random() * 0.5 })) };
+    });
+
+    const weatherW = [1, 0, 0, 0, 0];
     let weatherT = 0;
     function updateWeather(dt) {
       weatherT += dt; const t = weatherT;
-      for (let i = 0; i < 4; i++) weatherW[i] += ((i === activeThemeIdx ? 1 : 0) - weatherW[i]) * Math.min(1, dt * 1.1);
-      const [wLeaf, wFire, wRain, wFog] = weatherW, gust = 0.7 + Math.sin(t * 0.37) * 0.45 + Math.sin(t * 1.13) * 0.2;
+      for (let i = 0; i < weatherW.length; i++) weatherW[i] += ((i === activeThemeIdx ? 1 : 0) - weatherW[i]) * Math.min(1, dt * 1.1);
+      const [wLeaf, wFire, wRain, wFog, wSnow] = weatherW, gust = 0.7 + Math.sin(t * 0.37) * 0.45 + Math.sin(t * 1.13) * 0.2;
 
       leafMesh.visible = wLeaf > 0.02;
       if (leafMesh.visible) {
@@ -1682,6 +1724,16 @@
         f.scale.set(b * (1.04 - (h - 1) * 0.5), b * h, b * (1.04 - (h - 1) * 0.5)); f.rotation.z = Math.sin(t * 4.3 + p) * 0.1 - gust * 0.06; f.rotation.x = Math.cos(t * 3.7 + p) * 0.09;
       });
       propFx.glows.forEach(g => { if (g.parent.visible) g.scale.setScalar(g.userData.b * (1 + Math.sin(t * 6 + g.userData.p) * 0.03 + Math.sin(t * 13 + g.userData.p) * 0.02)); });
+
+      snowLayers.forEach(L => {
+        L.m.visible = wSnow > 0.02; if (!L.m.visible) return;
+        L.m.material.opacity = wSnow * 0.92; const a = L.m.geometry.attributes.position.array;
+        L.d.forEach((d, i) => {
+          d.y -= d.v * dt; d.x += gust * 0.45 * dt; if (d.y < 0.1) { d.y += 15; d.x = spread(36); d.z = spread(36); }
+          a[i * 3] = d.x + Math.sin(t * 0.9 + d.p) * d.w; a[i * 3 + 1] = d.y; a[i * 3 + 2] = d.z + Math.cos(t * 0.7 + d.p) * d.w;
+        });
+        L.m.geometry.attributes.position.needsUpdate = true;
+      });
 
       rainLines.visible = ripMesh.visible = splMesh.visible = wRain > 0.02;
       wetGlow.forEach(m => { m.visible = wRain > 0.02; });
@@ -1768,24 +1820,29 @@
     })();
     // kind: doku, d: birim başına tekrar, gain: ortalama parlaklığı koruyan çarpan, roof: kiremit sıraları çatı eğimini izler
     const CRAFT_GAIN = { leaf: 1.62, tile: 1.55, bark: 1.42, plaster: 1.21, stone: 1.32, felt: 1.24, cane: 1.2 };
-    function craft(mat, kind, d = 0.6, roof = false) {
+    const NIGHT = { value: 1 }, ALWAYS = { value: 1 }; // NIGHT: 1 gündüz, 0 gece (karanlık mod); saha duvarları kendi koyu renklerini kullanır
+    const SNOW_LIT = { value: 1 }; // karanlık modda kar loşlaşır
+    function craft(mat, kind, d = 0.6, roof = false, snow = 0) { // snow: 0 yok, büyüdükçe daha dik yüzler de kar tutar
       mat.onBeforeCompile = sh => {
-        sh.uniforms.uCraft = { value: CRAFT[kind] }; sh.uniforms.uCraftK = { value: new THREE.Vector2(d, CRAFT_GAIN[kind]) };
+        sh.uniforms.uCraft = { value: CRAFT[kind] }; sh.uniforms.uSnowLit = SNOW_LIT; sh.uniforms.uNight = mat.userData.arena ? ALWAYS : NIGHT; sh.uniforms.uCraftK = { value: new THREE.Vector2(d, CRAFT_GAIN[kind]) };
         sh.vertexShader = 'varying vec3 vCP; varying vec3 vCN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
           vCP = position; vCN = normal;
           #ifdef USE_INSTANCING
             vec3 cS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
             vCP = position * cS + vec3(instanceMatrix[3].x * 0.37, 0.0, instanceMatrix[3].z * 0.53); vCN = normal / max(cS, vec3(0.001));
           #endif`);
-        sh.fragmentShader = 'varying vec3 vCP; varying vec3 vCN; uniform sampler2D uCraft; uniform vec2 uCraftK;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        sh.fragmentShader = 'varying vec3 vCP; varying vec3 vCN; uniform sampler2D uCraft; uniform vec2 uCraftK; uniform float uSnowLit; uniform float uNight;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           { vec3 cn = normalize(vCN), q = vCP * uCraftK.x, w = pow(abs(cn), vec3(5.0)); w /= w.x + w.y + w.z;
           ${roof ? 'float cr = abs(cn.z) > 0.7 ? 0.82 : texture2D(uCraft, vec2(q.z, q.y * 1.5)).r;'
             : 'float cr = texture2D(uCraft, q.zy).r * w.x + texture2D(uCraft, q.xz).r * w.y + texture2D(uCraft, q.xy).r * w.z;'}
-          diffuseColor.rgb *= cr * uCraftK.y; }`);
+          diffuseColor.rgb *= cr * uCraftK.y;
+          ${snow ? `float sn = smoothstep(${(1 - snow - 0.1).toFixed(3)}, ${(1 - snow + 0.1).toFixed(3)}, cn.y + (cr - 0.65) * 0.35); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.84, 0.93) * (0.88 + cr * 0.12) * uSnowLit, sn);` : ''}
+          diffuseColor.rgb *= mix(vec3(0.2, 0.27, 0.42), vec3(1.0), uNight); }`);
       };
-      mat.customProgramCacheKey = () => 'craft' + (roof ? 'R' : 'T');
+      mat.customProgramCacheKey = () => 'craft' + (roof ? 'R' : 'T') + snow;
       return mat;
     }
+    copeMat.userData.arena = apronSlab.material.userData.arena = true;
     craft(copeMat, 'plaster', 0.55); craft(apronSlab.material, 'stone', 0.32);
 
     /* --- Çevre: her temanın kendi manzarası. Saha küçülünce kamerayla birlikte ölçeklenir. --- */
@@ -1793,8 +1850,22 @@
       let sd = 11; const R = (a = 1, b = 0) => { sd = (sd * 16807) % 2147483647; return b + (a - b) * (sd / 2147483647); };
       const pick = a => a[Math.floor(R() * a.length)];
       const lam = (hex, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: linHex(hex) }, o));
-      const K = (kind, d, o, roof) => craft(lam(0xffffff, o), kind, d, roof), M = { leaf: K('leaf', 0.62), bush: K('leaf', 0.95), bark: K('bark', 0.8), wood: K('bark', 0.6), wall: K('plaster', 0.42), stone: K('stone', 0.8), felt: K('felt', 0.5), hill: K('felt', 0.13), roof: K('tile', 0.6, { side: THREE.DoubleSide }, true), cane: K('cane', 0.9), city: K('plaster', 0.5) };
-      const white = lam(0xffffff), D = new THREE.Object3D(), C = new THREE.Color();
+      const K = (kind, d, o, roof, snow) => craft(lam(0xffffff, o), kind, d, roof, snow), M = { leaf: K('leaf', 0.62), bush: K('leaf', 0.95), bark: K('bark', 0.8), wood: K('bark', 0.6), wall: K('plaster', 0.42), stone: K('stone', 0.8), felt: K('felt', 0.5), hill: K('felt', 0.13), roof: K('tile', 0.6, { side: THREE.DoubleSide }, true), cane: K('cane', 0.9), city: K('plaster', 0.5) };
+      const white = lam(0xffffff);
+      white.onBeforeCompile = sh => { sh.uniforms.uNight = NIGHT; sh.fragmentShader = 'uniform float uNight;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(0.2, 0.27, 0.42), vec3(1.0), uNight);'); };
+      white.customProgramCacheKey = () => 'nightTint';
+      // Gece ışıkları: pencere haleleri, evlerin önüne vuran ışık, ateş böcekleri
+      const lights = [];
+      const glowPts = (g, pts, hex, size, max, fly = false) => {
+        const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
+        const m = new THREE.Points(b, new THREE.PointsMaterial({ map: softDot, color: linHex(hex), size, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); m.frustumCulled = false; m.renderOrder = 2; g.add(m); lights.push({ m, max, fly, base: fly ? pts : null });
+      };
+      const windowLight = (g, wins, homes) => {
+        glowPts(g, wins.flatMap(o => o.sz > o.sx ? [-1, 1].map(q => [o.x, o.y + o.sy / 2, o.z + q * (o.sz / 2 + 0.08)]) : [-1, 1].map(q => [o.x + q * (o.sx / 2 + 0.08), o.y + o.sy / 2, o.z])), 0xffa63e, 1.7, 0.5);
+        const m = inst(g, shGeo, new THREE.MeshBasicMaterial({ map: softDot, color: linHex(0xff9c3c), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), homes.map(o => ({ x: o.x, z: o.z, y: 0.07, s: o.r * 1.75 }))); m.renderOrder = 2; lights.push({ m, max: 0.6 });
+      };
+      const fireflies = (g, n) => glowPts(g, ring(n, 0.3, 1.2, 19).map(o => [o.x, R(1.7, 0.4), o.z]), 0xd8ff7a, 1.5, 1, true);
+      const D = new THREE.Object3D(), C = new THREE.Color();
       function inst(grp, geo, mat, items) {
         if (!items.length) return null;
         const m = new THREE.InstancedMesh(geo, mat, items.length);
@@ -1829,7 +1900,8 @@
       }
       const farRing = (n, a, b) => Array.from({ length: n }, () => { const t = R(Math.PI * 2), r = R(b, a); return { x: Math.sin(t) * r, z: Math.cos(t) * r }; });
       const front = (n, m = 0.8) => Array.from({ length: n }, () => ({ x: R(20, -20), z: R(15, 10.6 + m) }));
-      const groups = [];
+      const roofGeo = (() => { const b = new THREE.BufferGeometry(), v = [[-.58, 0, .58], [.58, 0, .58], [0, 1, .58], [-.58, 0, -.58], [.58, 0, -.58], [0, 1, -.58]], f = [0, 1, 2, 4, 3, 5, 0, 2, 5, 0, 5, 3, 1, 4, 5, 1, 5, 2]; b.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap(i => v[i]), 3)); b.computeVertexNormals(); return b; })();
+      const groups = [], snowM = K('felt', 0.7);
       const make = fn => { const g = new THREE.Group(); g.position.y = -0.35; g.visible = false; fn(g); scene.add(g); groups.push(g); };
 
       // 0: Klasik Avlu — orman açıklığı
@@ -1847,11 +1919,11 @@
         inst(g, stone, M.stone, ring(22, 0.1, 1.6).concat(front(8)).map(o => ({ x: o.x, z: o.z, y: 0.08, sx: R(0.5, 0.2), sy: R(0.32, 0.14), ry: R(6), c: 0x99968a })));
         inst(g, cyl(0.006, 0.05, 0.42, 4), white, ring(260, 0, 0.3).concat(front(120, 0)).map(o => ({ x: o.x, z: o.z, s: R(1.3, 0.6), rx: R(0.4, -0.4), rz: R(0.4, -0.4), c: pick([0x7d9450, 0x93a35c, 0x6a8344]) })));
         inst(g, new THREE.SphereGeometry(0.075, 6, 5), white, ring(90, 0, 0.4).concat(front(50, 0)).map(o => ({ x: o.x, z: o.z, y: 0.2, c: pick([0xf0ead8, 0xe0b65a, 0xc98a94, 0xb9a5cc]) })));
+        fireflies(g, 46);
       });
 
       // 1: Gün Batımı — tepelerin eteğinde kasaba
       make(g => {
-        const roofGeo = (() => { const b = new THREE.BufferGeometry(), v = [[-.58, 0, .58], [.58, 0, .58], [0, 1, .58], [-.58, 0, -.58], [.58, 0, -.58], [0, 1, -.58]], f = [0, 1, 2, 4, 3, 5, 0, 2, 5, 0, 5, 3, 1, 4, 5, 1, 5, 2]; b.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap(i => v[i]), 3)); b.computeVertexNormals(); return b; })();
         const near = ring(26, 2.0, 4.3, 26), walls = [], roofs = [], wins = [], chim = [], doors = [];
         const house = (o, k) => {
           const w = R(2.6, 1.9) * k, d = R(2.6, 1.9) * k, h = R(2.4, 1.5) * k, turn = R() < 0.5; o.r = Math.max(w, d) * 1.15;
@@ -1865,7 +1937,7 @@
         near.forEach(o => house(o, 1)); farRing(34, 32, 50).forEach(o => house(o, 1.5));
         shade(g, near);
         inst(g, softBox, M.wall, walls); inst(g, roofGeo, M.roof, roofs); inst(g, softBox, M.stone, chim); inst(g, box, M.wood, doors);
-        inst(g, box, new THREE.MeshBasicMaterial({ color: linHex(0xffc46b) }), wins);
+        inst(g, box, new THREE.MeshBasicMaterial({ color: linHex(0xffc46b) }), wins); windowLight(g, wins, near);
         const cy = ring(48, 0.6, 1.5).filter(o => near.every(h => Math.hypot(h.x - o.x, h.z - o.z) > 2.2)); cy.forEach(o => { o.r = 0.9; });
         // Servi: aşağısı dolgun, ucu sivri, kat kat dallı
         const cyp = new THREE.LatheGeometry([[0, 0.3], [0.34, 0.34], [0.46, 0.6], [0.38, 0.95], [0.43, 1.05], [0.33, 1.5], [0.37, 1.6], [0.24, 2.1], [0.27, 2.2], [0.12, 2.75], [0, 3.15]].map(p => new THREE.Vector2(p[0], p[1])), 14);
@@ -1880,7 +1952,7 @@
       });
 
       // 2: Yağmurlu Gece — ışıklı şehir
-      let cars = null; const carData = [];
+      let cars = null, side = null; const carData = [];
       make(g => {
         const facade = lit => makeTex(256, (c, z) => {
           let k = 5; const rr = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
@@ -1893,7 +1965,7 @@
             if (!lit) { c.fillStyle = '#8b9298'; c.fillRect(x * 64 + 31, y * 64 + 14, 2, 36); }
           }
         });
-        const side = lam(0xffffff, { map: facade(false), emissiveMap: facade(true), emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.85 }), roof = craft(lam(0x59646e), 'stone', 0.5); craft(side, 'plaster', 0.5);
+        side = lam(0xffffff, { map: facade(false), emissiveMap: facade(true), emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.85 }); const roof = craft(lam(0x59646e), 'stone', 0.5); craft(side, 'plaster', 0.5);
         const vars = [[3.2, 6, 3.2], [2.6, 9, 2.8], [4.2, 4.5, 3.2], [3.0, 12, 3.0]].map(([w, h, d]) => {
           const b = new THREE.BoxGeometry(w, h, d), uv = b.attributes.uv;
           for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4); uv.setXY(i, uv.getX(i) * Math.round((f < 2 ? d : w) / 0.95) / 4, uv.getY(i) * Math.round(h / 1.1) / 4); }
@@ -1947,9 +2019,49 @@
         // Yolun ucunda ahşap kapı
         const wood = 0x9c5546; inst(g, cyl(0.15, 0.18, 3.3, 14), M.wood, [{ x: -1.7, z: -12.6, c: wood }, { x: 1.7, z: -12.6, c: wood }]);
         inst(g, box, M.wood, [{ x: 0, z: -12.6, y: 2.55, sx: 4.0, sy: 0.2, sz: 0.2, c: wood }, { x: 0, z: -12.6, y: 3.2, sx: 4.9, sy: 0.24, sz: 0.36, c: wood }, { x: 0, z: -12.6, y: 3.44, sx: 5.2, sy: 0.1, sz: 0.46, c: 0x4d4a48 }]);
-        const peak = lump(18, 12, 0.1, 6); inst(g, peak, M.hill, farRing(20, 58, 82).map(o => ({ x: o.x, z: o.z, y: -2, sx: R(17, 11), sy: R(17, 9), ry: R(6), c: pick([0x52655f, 0x465852, 0x5d7069]) })));
+        fireflies(g, 34); const peak = lump(18, 12, 0.1, 6); inst(g, peak, M.hill, farRing(20, 58, 82).map(o => ({ x: o.x, z: o.z, y: -2, sx: R(17, 11), sy: R(17, 9), ry: R(6), c: pick([0x52655f, 0x465852, 0x5d7069]) })));
       });
-      return { groups, cars, carData };
+      // 4: Karlı Köy — çam ormanı, ahşap evler, kardan adamlar
+      make(g => {
+        const pineM = K('leaf', 0.9, {}, false, 0.62), logM = K('bark', 0.7), roofM = K('tile', 0.6, { side: THREE.DoubleSide }, true, 0.5), rockM = K('stone', 0.8, {}, false, 0.55), hillM = K('felt', 0.13, {}, false, 0.35);
+        const near = ring(17, 2.2, 5.4, 25), walls = [], roofs = [], wins = [], chim = [], chimSnow = [], doors = [];
+        const house = (o, k) => {
+          const w = R(2.6, 2.0) * k, d = R(2.6, 2.0) * k, h = R(1.9, 1.4) * k, turn = R() < 0.5; o.r = Math.max(w, d) * 1.15;
+          walls.push({ x: o.x, z: o.z, sx: w, sy: h, sz: d, c: pick([0x9a6f4c, 0x84593c, 0xa87f5b, 0x8f4b3a]) });
+          roofs.push({ x: o.x, z: o.z, y: h, sx: turn ? d : w, sy: 1.4 * k, sz: turn ? w : d, ry: turn ? Math.PI / 2 : 0, c: pick([0x7a4636, 0x5f4a44, 0x6a3b32]) });
+          const cx = o.x + w * 0.24, cz = o.z - d * 0.2; chim.push({ x: cx, z: cz, y: h, sx: 0.3 * k, sy: 1.35 * k, c: 0x8d7f78 }); chimSnow.push({ x: cx, z: cz, y: h + 1.33 * k, sx: 0.36 * k, sy: 0.14 * k, c: 0xf4f8fc });
+          for (const q of [-0.27, 0.27]) wins.push({ x: o.x + q * w, z: o.z, y: 0.62 * k, sx: 0.36 * k, sy: 0.44 * k, sz: d + 0.04 }, { x: o.x, z: o.z + q * d, y: 0.62 * k, sx: w + 0.04, sy: 0.44 * k, sz: 0.36 * k });
+          doors.push({ x: o.x, z: o.z, sx: 0.42 * k, sy: 0.85 * k, sz: d + 0.05, c: 0x4f3324 });
+        };
+        near.forEach(o => house(o, 1)); farRing(20, 32, 48).forEach(o => house(o, 1.5));
+        shade(g, near); inst(g, softBox, logM, walls); inst(g, roofGeo, roofM, roofs); inst(g, softBox, M.stone, chim); inst(g, softBox, snowM, chimSnow); inst(g, box, M.wood, doors);
+        inst(g, box, new THREE.MeshBasicMaterial({ color: linHex(0xffc870) }), wins); windowLight(g, wins, near);
+        // Çam: dört kat, her katın eteği dışa taşar
+        const pineGeo = new THREE.LatheGeometry([[0.12, 0.42], [0.98, 0.5], [0.9, 0.66], [0.42, 1.2], [0.78, 1.24], [0.7, 1.4], [0.3, 1.88], [0.56, 1.92], [0.49, 2.06], [0.18, 2.5], [0.34, 2.54], [0.27, 2.68], [0, 3.25]].map(p => new THREE.Vector2(p[0], p[1])), 14);
+        const pines = ring(62, 0.9, 1.75).filter(o => near.every(h => Math.hypot(h.x - o.x, h.z - o.z) > 2.5)), all = pines.concat(farRing(80, 29, 60).map(o => Object.assign(o, { far: 1 })));
+        all.forEach(o => { o.h = o.far ? R(2.2, 1.3) : R(1.2, 0.72); o.r = 1.25 * o.h; });
+        shade(g, pines); inst(g, pineGeo, pineM, all.map(o => ({ x: o.x, z: o.z, sx: o.h * R(1.08, 0.92), sy: o.h, ry: R(6), c: pick([0x3f6a4e, 0x4a7355, 0x35604a, 0x557a58]) })));
+        inst(g, cyl(0.1, 0.15, 0.5, 9), M.bark, all.map(o => ({ x: o.x, z: o.z, s: o.h, c: 0x5f4632 })));
+        // Kardan adamlar sahaya bakar
+        const men = ring(11, 0.5, 3.2, 17).filter(o => pines.every(p => Math.hypot(p.x - o.x, p.z - o.z) > 1.1) && near.every(h => Math.hypot(h.x - o.x, h.z - o.z) > 2.4)).concat([{ x: -8.5, z: 12.9 }, { x: 7.2, z: 13.4 }, { x: -11.9, z: 3.2 }, { x: 11.9, z: -2.4 }]);
+        const P = { snow: [], scarf: [], hat: [], brim: [], coal: [], nose: [], arm: [] };
+        men.forEach((o, i) => {
+          const k = R(1.15, 0.85), a = Math.atan2(-o.x, -o.z) + R(0.5, -0.5), S = Math.sin(a), Q = Math.cos(a), at = (x, y, z, e) => Object.assign({ x: o.x + (x * Q + z * S) * k, y: y * k, z: o.z + (-x * S + z * Q) * k, ry: a }, e);
+          o.r = 0.8 * k; const red = pick([0xb0443a, 0x3f6f94, 0xc58a35, 0x5f8a56]);
+          [[0.42, 0.34], [0.93, 0.31], [1.35, 0.235]].forEach(([y, r], q) => P.snow.push(at(0, y, 0, { s: (q ? r : 0.46) * k, c: 0xf2f7fc })));
+          P.scarf.push(at(0, 1.16, 0, { s: k, c: red })); P.brim.push(at(0, 1.52, 0, { s: k, c: 0x2b2f38 })); P.hat.push(at(0, 1.54, 0, { s: k, c: 0x2b2f38 }));
+          [[-0.085, 1.42, 0.205], [0.085, 1.42, 0.205], [0, 1.05, 0.29], [0, 0.9, 0.31]].forEach(([x, y, z]) => P.coal.push(at(x, y, z, { s: 0.035 * k, c: 0x24262c })));
+          P.nose.push(at(0, 1.34, 0.22, { s: k, c: 0xe07a2c })); [-1, 1].forEach(q => P.arm.push(at(q * 0.27, 0.98, 0, { s: k, rz: -q * 1.0, c: 0x5d4231 })));
+        });
+        const noseG = new THREE.ConeGeometry(0.045, 0.28, 10); noseG.rotateX(Math.PI / 2); noseG.translate(0, 0, 0.12); const scarfG = new THREE.TorusGeometry(0.21, 0.065, 8, 20); scarfG.rotateX(Math.PI / 2);
+        shade(g, men); inst(g, new THREE.SphereGeometry(1, 20, 15), snowM, P.snow); inst(g, scarfG, K('felt', 1.4), P.scarf); inst(g, cyl(0.29, 0.29, 0.035, 18), M.felt, P.brim); inst(g, cyl(0.17, 0.18, 0.28, 18), M.felt, P.hat);
+        inst(g, new THREE.SphereGeometry(1, 8, 6), white, P.coal); inst(g, noseG, white, P.nose); inst(g, cyl(0.012, 0.022, 0.5, 6), M.bark, P.arm);
+        // Kar tümsekleri, kayalar, karlı çalılar
+        inst(g, bush, snowM, ring(60, 0.1, 1.1).concat(front(26)).map(o => ({ x: o.x, z: o.z, y: -0.02, sx: R(1.2, 0.5), sy: R(0.32, 0.14), ry: R(6), c: 0xf0f6fb })));
+        inst(g, stone, rockM, ring(24, 0, 1.5).concat(front(9)).map(o => ({ x: o.x, z: o.z, y: 0.08, sx: R(0.55, 0.25), sy: R(0.36, 0.18), ry: R(6), c: 0x8a939e })));
+        inst(g, hill, hillM, farRing(18, 62, 84).map(o => ({ x: o.x, z: o.z, y: -1, sx: R(22, 13), sy: R(17, 8), ry: R(6), c: pick([0x9fb2c6, 0x8ea3ba, 0xb0c0d0]) })));
+      });
+      return { groups, cars, carData, snowM, lights, side };
     })();
     let sceneryIdx = 0, sceneryT = 1;
     function updateScenery(dt) {
@@ -1958,6 +2070,14 @@
       else if (sceneryT < 1) sceneryT = Math.min(1, sceneryT + dt * 1.1);
       const e = 1 - Math.pow(1 - clamp(sceneryT, 0, 1), 3), k = (state.arenaSize / 2 + 1.9) / (ARENA_STAGES[0] / 2 + 1.9);
       scenery.groups.forEach((g, i) => { g.visible = i === sceneryIdx; if (g.visible) g.scale.set(k, k * Math.max(0.001, e), k); });
+      NIGHT.value = lerp(NIGHT.value, isDarkMode ? 0 : 1, Math.min(1, dt * 1.6));
+      const dusk = 1 - NIGHT.value; scenery.side.emissiveIntensity = 0.85 + dusk * 0.55;
+      scenery.lights.forEach(l => {
+        l.m.visible = dusk > 0.02; if (!l.m.visible || !l.m.parent.visible) return;
+        l.m.material.opacity = dusk * l.max * (l.fly ? 0.75 + Math.sin(weatherT * 2.3) * 0.25 : 1);
+        if (l.fly) { const a = l.m.geometry.attributes.position; l.base.forEach((p, i) => a.setXYZ(i, p[0] + Math.sin(weatherT * 0.5 + i * 2.1) * 0.7, p[1] + Math.sin(weatherT * 0.9 + i) * 0.35, p[2] + Math.cos(weatherT * 0.43 + i * 1.7) * 0.7)); a.needsUpdate = true; }
+      });
+      if (sceneryIdx === 4) { SNOW_LIT.value = lerp(SNOW_LIT.value, isDarkMode ? 0.5 : 1, Math.min(1, dt * 1.5)); scenery.snowM.color.setRGB(0.8, 0.87, 0.95).multiplyScalar(SNOW_LIT.value); }
       if (sceneryIdx !== 2) return;
       const L = 11.75;
       scenery.carData.forEach((c, i) => {
