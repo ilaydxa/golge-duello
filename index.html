@@ -737,7 +737,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v15-';
+    const PEER_PREFIX = 'golge-duello-3d-v16-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3454,9 +3454,9 @@
               checkOrbPickup(p);
             }
           } else if (msg.type === 'DUEL_SHOT') {
-            duelShot(gid, msg.rt);
-          } else if (msg.type === 'DUEL_FOUL') {
-            duelFoul(gid);
+            duelShot(gid, msg.rt, msg.rn);
+          } else if (msg.type === 'DUEL_EARLY') {
+            duelEarly(gid, msg.rn);
           } else if (msg.type === 'FINAL_STATE') {
             const p = state.players.find(pl => pl.id === gid);
             if (p && p.alive && (state.phase === 'STEALTH' || state.phase === 'STEALTH_WAIT')) { applyRemoteInput(p, msg); p.locked = true; p._finalOk = true; }
@@ -3632,6 +3632,8 @@
             beginFirePhase();
           } else if (msg.type === 'DUEL_FIRE') {
             addDuelFire(msg.id, msg.delay, msg.foul);
+          } else if (msg.type === 'DUEL_RESTART') {
+            restartDuel(msg.id, msg.goAt);
           } else if (msg.type === 'DUEL_TIE') {
             startDuelTie(msg.goAt);
           } else if (msg.type === 'DUEL_END') {
@@ -4357,7 +4359,7 @@
         return;
       }
       state.phase = 'DUEL';
-      duel = { pl, goAt: num(cfg.goAt), t: 0, goShown: 0, early: 0, earlyAt: 0, clicked: false, got: [], gotAt: 0, first: null, fires: [], landed: 0, endAt: 0,
+      duel = { pl, goAt: num(cfg.goAt), t: 0, goShown: 0, early: {}, rn: 0, hold: 0, earlyAt: 0, clicked: false, got: [], gotAt: 0, first: null, fires: [], landed: 0, endAt: 0,
         obs: activeObstacles.slice(), from: pl.map(p => ({ x: p.x, z: p.z })), cam: camera.position.clone(), look: camLookCur.clone(), fov: camera.fov };
       // Engelsiz, yeterince geniş sahada karşı karşıya (sonraki raunt sahayı zaten baştan kurar)
       state.targetArenaSize = Math.max(state.targetArenaSize, 8.8);
@@ -4383,16 +4385,34 @@
       const now = performance.now();
       if (!d.goShown) { // "ATEŞ ET!" çıkmadan basmak: ilki uyarı, ikincisi yenilgi (geri sayım başlamadan sayılmaz)
         if (d.t < 2.4 || now - d.earlyAt < 250) return;
-        d.earlyAt = now; d.early++; sfx.lock(false);
-        if (d.early === 1) { duelHint.textContent = 'Süre dolmadan tıkladın! 2. kez olursa otomatik mağlup olacaksın.'; duelHint.classList.add('warn'); return; }
-        d.clicked = true; duelHint.textContent = '2. kez erken tıkladın, otomatik mağlup oldun.';
-        if (state.mode === 'host') duelFoul(state.myId); else sendTo(guestConn, { type: 'DUEL_FOUL' });
+        d.earlyAt = now; sfx.lock(false);
+        if (state.mode === 'host') duelEarly(state.myId, d.rn); else sendTo(guestConn, { type: 'DUEL_EARLY', rn: d.rn });
         return;
       }
       d.clicked = true; sfx.click(); duelHint.textContent = 'Ateş ettin!';
       const rt = now - d.goShown; // herkes kendi ekranında yazıyı gördüğü andan ölçülür, internet hızı fark etmez
-      if (state.mode === 'host') duelShot(state.myId, rt); else sendTo(guestConn, { type: 'DUEL_SHOT', rt });
+      if (state.mode === 'host') duelShot(state.myId, rt, d.rn); else sendTo(guestConn, { type: 'DUEL_SHOT', rt, rn: d.rn });
     });
+    // Host: ilk erken tıklamada sayım herkes için 3'ten başlar, aynı kişinin ikincisi yenilgi
+    function duelEarly(id, rn) {
+      const d = duel;
+      if (state.phase !== 'DUEL' || !d || rn !== d.rn || d.first || d.tie || d.foul || !d.pl.some(p => p.id === id)) return;
+      if (d.early[id]) { duelFoul(id); return; }
+      const goAt = 5.4 + Math.random();
+      broadcast({ type: 'DUEL_RESTART', id, goAt }); restartDuel(id, goAt);
+    }
+    const DUEL_RESET = () => ({ t: DUEL_MOVE, goShown: 0, earlyAt: 0, clicked: false, got: [], gotAt: 0, first: null, fires: [], landed: 0, endAt: 0, tie: null });
+    function restartDuel(id, goAt) {
+      if (state.phase === 'FIRE' && state.fireData && state.fireData.duel) beginDuel();
+      if (state.phase !== 'DUEL' || !duel) return;
+      const d = duel, q = d.pl.find(p => p.id === id); if (!q) return;
+      if (d.t < DUEL_MOVE) { d.t = DUEL_MOVE; duelMove(d, 0); }
+      Object.assign(d, DUEL_RESET(), { goAt: num(goAt), rn: d.rn + 1, hold: 1.7 });
+      d.early[id] = 1;
+      duelText('ERKEN ATEŞ!', 'word'); sfx.lock(false);
+      duelHint.textContent = id === state.myId ? 'Süre dolmadan tıkladın! 2. kez olursa otomatik mağlup olacaksın.' : `${q.name} erken ateş etmeyi denedi, sayım baştan başlıyor.`;
+      duelHint.classList.add('warn');
+    }
     // Host: ikinci erken tıklamada rakip otomatik ateş eder ve kazanır
     function duelFoul(id) {
       const d = duel; if (state.phase !== 'DUEL' || !d || d.first || d.tie || !d.pl.some(p => p.id === id)) return;
@@ -4400,9 +4420,10 @@
       sendDuelFire(d.first, 0.7, id);
     }
     // Host: tıklamaları toplar ve sırayı belirler
-    function duelShot(id, rt) {
+    function duelShot(id, rt, rn) {
       const d = duel;
       if (state.phase !== 'DUEL' || !d || d.landed || d.tie || d.foul || !d.pl.some(p => p.id === id) || d.got.some(g => g.id === id)) return;
+      if (rn !== d.rn) return; // sayım yeniden başlamadan önceki tıklama
       if (!d.got.length) d.gotAt = d.t;
       d.got.push({ id, rt: Math.max(0, num(rt)) });
       if (d.first) { if (Math.abs(d.got[0].rt - d.got[1].rt) < DUEL_TIE) sendDuelTie(); else sendDuelFire(id, 0); }
@@ -4425,7 +4446,7 @@
       T.on = true;
       if (k >= 1 && !T.hit) { T.hit = true; sfx.hit(); burst(0, MUZZLE_Y, 0, 0xffd27a, 22, 5); duelText('AYNI ANDA!', 'word'); duelHint.textContent = 'İkiniz aynı anda ateş ettiniz. Düello tekrarlanıyor!'; }
       if (d.t > T.at + 2) {
-        Object.assign(d, { t: DUEL_MOVE, goAt: T.goAt, goShown: 0, early: 0, earlyAt: 0, clicked: false, got: [], gotAt: 0, first: null, fires: [], landed: 0, endAt: 0, tie: null });
+        Object.assign(d, DUEL_RESET(), { goAt: T.goAt, rn: d.rn + 1, early: {} });
         duelHint.textContent = d.hint; duelHint.classList.remove('warn');
       }
     }
@@ -4444,7 +4465,9 @@
       if (state.phase !== 'DUEL' || !duel) return;
       if (foul) {
         duel.foul = foul; duelText('ERKEN BASTI!', 'word');
-        const q = duel.pl.find(p => p.id === foul); if (foul !== state.myId && q) duelHint.textContent = `${q.name} iki kez erken tıkladı ve kaybetti.`;
+        const q = duel.pl.find(p => p.id === foul); if (foul !== state.myId && q) duelHint.textContent = `${q.name} iki kez erken ateş etmeyi denedi ve kaybetti.`;
+        else if (q) duelHint.textContent = '2. kez erken tıkladın, otomatik mağlup oldun.';
+        duelHint.classList.add('warn');
       } else if (state.mode === 'guest' && duel.t < duel.goAt) duel.t = duel.goAt;
       duel.fires.push({ id, at: duel.t + num(delay) });
     }
@@ -4455,7 +4478,8 @@
       beginOutcome();
     }
     function duelStep(dt, t) {
-      const d = duel; d.t += dt;
+      const d = duel;
+      if (d.hold > 0) d.hold -= dt; else d.t += dt; // erken ateşin nedeni okunsun diye kısa bekleme
       const c = d.t - 2.4;
       if (d.t - dt < DUEL_MOVE) duelMove(d, dt);
       if (d.foul) { /* sayım durdu */ }
