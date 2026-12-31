@@ -238,6 +238,15 @@
       transition: opacity 0.25s ease;
     }
     .vignette.active { opacity: 1; }
+    #duelUi { position: fixed; inset: 0; z-index: 26; pointer-events: none; text-align: center; }
+    #duelCount { position: absolute; left: 0; right: 0; top: 17vh; font-weight: 800; line-height: 1; font-size: min(17vh, 26vw); color: #fff8ec; text-shadow: 0 4px 0 rgba(46,28,18,.55), 0 0 26px rgba(46,28,18,.6); }
+    #duelCount.go { color: #ff3b2b; font-size: min(15vh, 15vw); }
+    #duelCount.word { font-size: min(12vh, 14vw); }
+    #duelCount.pop { animation: duelPop .32s cubic-bezier(.2,1.5,.4,1); }
+    @keyframes duelPop { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    #duelHint.warn { background: #b93c2c; }
+    @media (max-width: 640px) { #duelCount { top: 27vh; } }
+    #duelHint { position: absolute; left: 50%; bottom: 10vh; transform: translateX(-50%); width: max-content; max-width: 90vw; padding: 9px 18px; border-radius: 16px; background: rgba(35,28,23,.82); color: #fff8ec; font-weight: 700; font-size: 14px; }
 
     @keyframes bannerPop {
       0% { opacity: 0; transform: translate(-50%, -50%) scale(0.88); }
@@ -308,6 +317,7 @@
   <div id="nameTagsLayer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
   <div id="reactionFeed" class="fixed right-[78px] top-1/2 -translate-y-1/2 z-30 pointer-events-none flex flex-col items-end gap-1.5 w-48"></div>
 
+  <div id="duelUi" class="hidden"><div id="duelCount"></div><div id="duelHint"></div></div>
   <div id="lbTop" class="letterbox top"></div>
   <div id="lbBot" class="letterbox bottom"></div>
   <div id="killVignette" class="vignette"></div>
@@ -727,7 +737,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v14-';
+    const PEER_PREFIX = 'golge-duello-3d-v15-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -2234,6 +2244,7 @@
         [-1, 1].forEach(sd => {
           const x = sd * dx, z = zf(x, y), yaw = Math.atan2(x * 0.8, z);
           G.add('eye', rBall(x, y, z, rx, ry, 0.024, 0, yaw, 0, 18, 14), 0x1d1715, 'eyes');
+          (D.brow = D.brow || []).push([x, y + ry * 0.98, z + 0.026, yaw, rx, x < 0 ? -1 : 1]);
           G.add('eye', rBall(x - 0.013, y + ry * 0.42, z + 0.021, 0.009, 0.011, 0.006, 0, yaw, 0, 8, 6), 0xcfc6bf, 'eyes');
         });
       }
@@ -2551,6 +2562,10 @@
       return o;
     }
 
+    const browGeo = new THREE.SphereGeometry(1, 14, 10), browMat = matOpaque(0x2b1c17, { rawMap: true, roughness: 0.7 });
+    function poseBrows(fig, k) {
+      fig.brows.forEach(m => { m.visible = k > 0.03; m.scale.set(m.userData.w * (0.4 + 0.6 * k), 0.0135, 0.014); m.rotation.z = m.userData.sd * 0.42 * k; });
+    }
     function buildFigurine(charId, slotHex) {
       if (!CHAR_RIG[charId]) charId = 'peekaboo';
       const M = charModel(charId), root = new THREE.Group();
@@ -2575,12 +2590,17 @@
         m.castShadow = k !== 'shell' && k !== 'eye'; model.add(m);
         if (k === 'shell') { fur = m; m.onBeforeRender = () => {}; }
       }
+      // Düelloda çatılan kaşlar (normalde gizli)
+      const brows = (M.D.brow || []).slice(0, 2).map(([x, y, z, yaw, rx, sd]) => {
+        const m = new THREE.Mesh(browGeo, browMat); m.userData.shared = true; m.userData.sd = sd; m.userData.w = rx * 1.5; m.visible = false;
+        m.position.set(x - abs.head[0], y - abs.head[1], z - abs.head[2]); m.rotation.order = 'YXZ'; m.rotation.y = yaw; B.head.add(m); return m;
+      });
       const horn = new THREE.Group(), W = WEAPONS[charId];
       for (const k in W) { const m = new THREE.Mesh(W[k], RIG_MAT[k]); m.castShadow = true; m.userData.shared = true; horn.add(m); }
       horn.position.set(0, -0.045, 0.012); B.hanR.add(horn);
       const muzzlePoint = new THREE.Object3D(); muzzlePoint.position.y = -0.42; horn.add(muzzlePoint);
 
-      return { charId, D: M.D, root, bodyGroup, model, B, skeleton, horn, fur, muzzlePoint, shieldHalo, hat: B.hat || null, sprout: B.stem || null,
+      return { charId, D: M.D, root, bodyGroup, model, B, skeleton, horn, fur, brows, muzzlePoint, shieldHalo, hat: B.hat || null, sprout: B.stem || null,
         scales: list.filter(b => /^sc\d/.test(b.name)), popTimer: 0, hitAnim: 0, recoil: 0, A: newAnimState() };
     }
 
@@ -3060,6 +3080,7 @@
       if (state.bannerTimer) clearTimeout(state.bannerTimer);
       ui.banner.classList.remove('hidden', 'banner-anim');
       void ui.banner.offsetWidth;
+      ui.banner.style.top = '';
       ui.bannerTitle.textContent = title;
       ui.bannerSub.textContent = sub;
       const tb = document.getElementById('bannerTitles'); tb.textContent = ''; tb.classList.add('hidden');
@@ -3432,6 +3453,10 @@
               applyRemoteInput(p, msg); p.locked = !!msg.locked; p.jc = num(msg.jc); p.wc = num(msg.wc);
               checkOrbPickup(p);
             }
+          } else if (msg.type === 'DUEL_SHOT') {
+            duelShot(gid, msg.rt);
+          } else if (msg.type === 'DUEL_FOUL') {
+            duelFoul(gid);
           } else if (msg.type === 'FINAL_STATE') {
             const p = state.players.find(pl => pl.id === gid);
             if (p && p.alive && (state.phase === 'STEALTH' || state.phase === 'STEALTH_WAIT')) { applyRemoteInput(p, msg); p.locked = true; p._finalOk = true; }
@@ -3605,6 +3630,12 @@
           } else if (msg.type === 'FIRE_RESULT') {
             state.fireData = msg.fireData;
             beginFirePhase();
+          } else if (msg.type === 'DUEL_FIRE') {
+            addDuelFire(msg.id, msg.delay, msg.foul);
+          } else if (msg.type === 'DUEL_TIE') {
+            startDuelTie(msg.goAt);
+          } else if (msg.type === 'DUEL_END') {
+            endDuel(msg.fireData);
           } else if (msg.type === 'REACT') {
             if (REACTIONS.has(msg.text)) showReactionPopup(sanitizeName(msg.name, 'Oyuncu'), msg.text, num(msg.slot));
           } else if (msg.type === 'PLAYER_LEFT') {
@@ -3704,7 +3735,7 @@
       if (state.phase === 'GAME_OVER') return;
       showBanner(`${name} ayrıldı`, `${getSeated().length} oyuncu ile devam!`, 1400);
       // Sahada tek kişi kaldıysa eli puansız yeniden başlat
-      if (state.mode === 'host' && getAlivePlayers().length < 2 && ['ORB_PREVIEW', 'STEALTH', 'STEALTH_WAIT', 'REVEAL'].includes(state.phase)) {
+      if (state.mode === 'host' && getAlivePlayers().length < 2 && ['ORB_PREVIEW', 'STEALTH', 'STEALTH_WAIT', 'REVEAL', 'DUEL'].includes(state.phase)) {
         state.fireData = { outcome: 'void', resetAll: true, nextShrink: 0 };
         afterOutcome();
       }
@@ -4096,6 +4127,15 @@
         const hadSpeed = (shots.find(sh => sh.shooterId === first.shooterId) || {}).hasSpeed;
         deadHeat = !!rival && !hadSpeed && (rival.time - first.time) < 0.02;
       }
+      // Son iki kişi aynı anda birbirini vurduysa puanı düello belirler (yalnız birinde Mermi Hızı varsa o önce vurmuştur)
+      let duel = null;
+      if (lastTwoDown && alivePlayers.length === 2 && killOrder.length === 2) {
+        const sp = killOrder.map(k => shots.find(sh => sh.shooterId === k.shooterId).hasSpeed);
+        if (sp[0] === sp[1] && killOrder[1].time - killOrder[0].time < 0.06) {
+          duel = { ids: alivePlayers.map(p => p.id), goAt: 5.4 + Math.random() };
+          killed.clear();
+        }
+      }
 
       const anyHit = hitEvents.length > 0;
       let outcome = 'miss';
@@ -4105,7 +4145,9 @@
       let deadVictory = false;
       const eliminatedNames = [];
 
-      if (!anyHit) {
+      if (duel) {
+        outcome = 'duel';
+      } else if (!anyHit) {
         outcome = 'miss';
         nextShrink = Math.min(ARENA_STAGES.length - 1, state.shrinkIdx + 1);
       } else if (killed.size === 0 && shieldBroken.size > 0) {
@@ -4169,7 +4211,8 @@
         summaryText,
         shieldBrokenIds: Array.from(shieldBroken),
         killedIds: Array.from(killed),
-        titles: pickTitles(shots, alivePlayers, killed, killOrder, shieldBroken, deadHeat, half),
+        duel,
+        titles: duel ? [] : pickTitles(shots, alivePlayers, killed, killOrder, shieldBroken, deadHeat, half),
         playersState
       };
     }
@@ -4234,6 +4277,13 @@
       beginFirePhase();
     }
 
+    function armBullet(b, id, big) {
+      b.scale.setScalar(big ? 1.55 : 1.45);
+      b.userData.rocket.visible = !!big; b.userData.slug.visible = b.userData.tail.visible = !big;
+      const kind = charOf(id); for (const c in b.userData.shapes) b.userData.shapes[c].visible = c === kind;
+      b.userData.shape = b.userData.shapes[kind]; b.userData.shape.rotation.set(0, 0, 0);
+    }
+
     function beginFirePhase() {
       state.phase = 'FIRE'; state.shotElapsed = 0; state.hitstop = 0; state.impactDone = false;
       const hitCount = (state.fireData?.shots || []).filter(s => s.hitTargetId).length;
@@ -4244,10 +4294,7 @@
       state.fireData.shots.forEach(s => {
         const b = bullets[s.slot % SLOT_COLORS.length];
         b.visible = true;
-        b.scale.setScalar(s.hasBig ? 1.55 : 1.45);
-        b.userData.rocket.visible = !!s.hasBig; b.userData.slug.visible = b.userData.tail.visible = !s.hasBig;
-        const kind = charOf(s.shooterId); for (const c in b.userData.shapes) b.userData.shapes[c].visible = c === kind;
-        b.userData.shape = b.userData.shapes[kind]; b.userData.shape.rotation.set(0, 0, 0);
+        armBullet(b, s.shooterId, s.hasBig);
         b.position.set(s.sx, MUZZLE_Y, s.sz);
         b.rotation.y = s.angle;
         const f = activeFigs.get(s.shooterId);
@@ -4263,8 +4310,205 @@
       }
     }
 
+    /* --- DÜELLO: son iki kişi aynı anda vurunca. "ATEŞ ET!" yazınca ilk tıklayan puanı alır --- */
+    const DUEL_D = 3, DUEL_FLY = 0.6, DUEL_WAIT = 0.25, DUEL_MOVE = 2.2; // DUEL_MOVE: yürüyüş ve kamera geçişi
+    const duelUi = document.getElementById('duelUi'), duelCount = document.getElementById('duelCount'), duelHint = document.getElementById('duelHint');
+    let duel = null;
+    function duelText(txt, cls = '') {
+      if (duelCount.textContent === txt) return;
+      duelCount.className = cls; duelCount.textContent = txt;
+      void duelCount.offsetWidth; duelCount.classList.add('pop');
+    }
+    // Karakterin yanağının hemen yanı: [yana uzaklık, yükseklik]
+    const DUEL_CAM = { peekaboo: [0.84, 1.25], takla: [0.8, 1.4], palamut: [1.14, 1.3], ordek: [0.76, 1.4], kozalak: [0.98, 1.35], pamuk: [0.7, 1.5] };
+    function duelCam(d) {
+      const me = d.pl.find(p => p.id === state.myId), wide = camera.aspect >= 1;
+      if (me) { // sol omuz arkası, göz hizasının az üstü
+        const fx = me === d.pl[0] ? 1 : -1, c = DUEL_CAM[charOf(me.id)] || DUEL_CAM.peekaboo, bk = wide ? 0.75 : 1.15, L = c[0] - (wide ? 0 : 0.12);
+        camPosT.set(-fx * (DUEL_D + bk), c[1], -fx * L);
+        camLookT.set(fx * DUEL_D, c[1] - 0.22, -fx * L * 0.12);
+        return wide ? 42 : 50;
+      }
+      camPosT.set(0, 2.6, Math.max(8.5, 12 / camera.aspect)); camLookT.set(0, 1.0, 0); // izleyiciler yandan görür
+      return 40;
+    }
+    // Düelloya geçiş: engeller küçülüp kaybolur, ikili yerlerine yürür, kamera yukarıdan omuz arkasına süzülür
+    const ease = k => k * k * (3 - 2 * k);
+    function duelMove(d, dt) {
+      const q = clamp(1 - d.t / 0.45, 0, 1);
+      if (d.obs.length) {
+        if (q > 0) rebuildObstacles(d.obs.map(o => Object.assign({}, o, { w: o.w * q, d: o.d * q })));
+        else { rebuildObstacles([]); d.obs = []; }
+      }
+      const w = clamp((d.t - 0.3) / (DUEL_MOVE - 0.6), 0, 1), e = ease(w);
+      d.pl.forEach((p, i) => {
+        const a = d.from[i], tx = i ? DUEL_D : -DUEL_D, end = i ? -Math.PI / 2 : Math.PI / 2;
+        p.x = lerp(a.x, tx, e); p.z = lerp(a.z, 0, e);
+        const far = Math.hypot(tx - a.x, a.z) > 0.6, go = far && w > 0 && w < 0.72 ? Math.atan2(tx - a.x, -a.z) : w > 0 ? end : p.angle;
+        p.angle += Math.atan2(Math.sin(go - p.angle), Math.cos(go - p.angle)) * (1 - Math.exp(-dt * 9));
+        if (d.t >= DUEL_MOVE) { p.x = tx; p.z = 0; p.angle = end; }
+      });
+    }
+    function beginDuel() {
+      const cfg = state.fireData.duel, pl = cfg.ids.map(id => state.players.find(p => p.id === id));
+      if (pl.some(p => !p)) { // rakip tam bu sırada ayrıldı
+        state.phase = 'OUTCOME'; state.timer = 99;
+        if (state.mode === 'host') { state.fireData = { outcome: 'void', resetAll: true, nextShrink: 0 }; afterOutcome(); }
+        return;
+      }
+      state.phase = 'DUEL';
+      duel = { pl, goAt: num(cfg.goAt), t: 0, goShown: 0, early: 0, earlyAt: 0, clicked: false, got: [], gotAt: 0, first: null, fires: [], landed: 0, endAt: 0,
+        obs: activeObstacles.slice(), from: pl.map(p => ({ x: p.x, z: p.z })), cam: camera.position.clone(), look: camLookCur.clone(), fov: camera.fov };
+      // Engelsiz, yeterince geniş sahada karşı karşıya (sonraki raunt sahayı zaten baştan kurar)
+      state.targetArenaSize = Math.max(state.targetArenaSize, 8.8);
+      bullets.forEach(b => b.visible = false); aimLines.forEach(l => l.grp.visible = false);
+      pl.forEach(p => {
+        delete p.tx; delete p.rx;
+        const f = activeFigs.get(p.id); if (f) { f.root.visible = true; f.hitAnim = 0; }
+      });
+      clearTimeout(state.bannerTimer); ui.banner.classList.add('hidden');
+      ui.hint.classList.add('hidden'); ui.upgradeBar.classList.add('hidden'); ui.vignette.classList.add('active');
+      duelUi.classList.remove('hidden'); duelCount.textContent = '';
+      duelText('DÜELLO!', 'word');
+      duelHint.textContent = pl.some(p => p.id === state.myId) ? '"ATEŞ ET!" yazınca ekrana tıkla. İlk tıklayan puanı alır!' : `${pl[0].name} ile ${pl[1].name} düelloda`;
+      duel.hint = duelHint.textContent; duelHint.classList.remove('warn');
+      document.getElementById('hudPhaseText').textContent = 'DÜELLO'; document.getElementById('hudPhaseText').style.color = '#c45742';
+      document.getElementById('hudTimer').textContent = '1v1'; document.getElementById('hudTimerBar').style.width = '100%';
+      sfx.slowWhoosh();
+    }
+    window.addEventListener('pointerdown', e => {
+      const d = duel;
+      if (state.phase !== 'DUEL' || !d || d.clicked || d.foul || !d.pl.some(p => p.id === state.myId)) return;
+      if (e.target.closest && (e.target.closest('button') || ui.homeMenu.contains(e.target))) return;
+      const now = performance.now();
+      if (!d.goShown) { // "ATEŞ ET!" çıkmadan basmak: ilki uyarı, ikincisi yenilgi (geri sayım başlamadan sayılmaz)
+        if (d.t < 2.4 || now - d.earlyAt < 250) return;
+        d.earlyAt = now; d.early++; sfx.lock(false);
+        if (d.early === 1) { duelHint.textContent = 'Süre dolmadan tıkladın! 2. kez olursa otomatik mağlup olacaksın.'; duelHint.classList.add('warn'); return; }
+        d.clicked = true; duelHint.textContent = '2. kez erken tıkladın, otomatik mağlup oldun.';
+        if (state.mode === 'host') duelFoul(state.myId); else sendTo(guestConn, { type: 'DUEL_FOUL' });
+        return;
+      }
+      d.clicked = true; sfx.click(); duelHint.textContent = 'Ateş ettin!';
+      const rt = now - d.goShown; // herkes kendi ekranında yazıyı gördüğü andan ölçülür, internet hızı fark etmez
+      if (state.mode === 'host') duelShot(state.myId, rt); else sendTo(guestConn, { type: 'DUEL_SHOT', rt });
+    });
+    // Host: ikinci erken tıklamada rakip otomatik ateş eder ve kazanır
+    function duelFoul(id) {
+      const d = duel; if (state.phase !== 'DUEL' || !d || d.first || d.tie || !d.pl.some(p => p.id === id)) return;
+      d.first = d.pl.find(p => p.id !== id).id;
+      sendDuelFire(d.first, 0.7, id);
+    }
+    // Host: tıklamaları toplar ve sırayı belirler
+    function duelShot(id, rt) {
+      const d = duel;
+      if (state.phase !== 'DUEL' || !d || d.landed || d.tie || d.foul || !d.pl.some(p => p.id === id) || d.got.some(g => g.id === id)) return;
+      if (!d.got.length) d.gotAt = d.t;
+      d.got.push({ id, rt: Math.max(0, num(rt)) });
+      if (d.first) { if (Math.abs(d.got[0].rt - d.got[1].rt) < DUEL_TIE) sendDuelTie(); else sendDuelFire(id, 0); }
+    }
+    // Aynı anda (0,02 sn içinde) ateş edildi: mermiler ortada çarpışır, düello yeni geri sayımla tekrarlanır
+    const DUEL_TIE = 20;
+    function sendDuelTie() { const goAt = 5.4 + Math.random(); broadcast({ type: 'DUEL_TIE', goAt }); startDuelTie(goAt); }
+    function startDuelTie(goAt) {
+      if (state.phase === 'FIRE' && state.fireData && state.fireData.duel) beginDuel();
+      if (state.phase !== 'DUEL' || !duel) return;
+      duel.t = Math.max(duel.t, duel.goAt); duel.tie = { at: duel.t, goAt: num(goAt) };
+    }
+    function duelTieStep(d) {
+      const T = d.tie, k = (d.t - T.at) / (DUEL_FLY * 0.6);
+      d.pl.forEach((p, i) => {
+        const b = bullets[p.slot % SLOT_COLORS.length], dir = i ? -1 : 1, x0 = -dir * (DUEL_D - 0.7);
+        if (!T.on) { if (!d.fires.some(f => f.on && f.id === p.id)) launchDuelBullet(b, p); T.from = T.from || []; T.from[i] = b.position.x * dir < x0 * dir || !d.fires.length ? x0 : b.position.x; }
+        if (k < 1) duelBulletAt(b, p, lerp(T.from[i], -dir * 0.2, clamp(k, 0, 1)), d.t); else b.visible = false;
+      });
+      T.on = true;
+      if (k >= 1 && !T.hit) { T.hit = true; sfx.hit(); burst(0, MUZZLE_Y, 0, 0xffd27a, 22, 5); duelText('AYNI ANDA!', 'word'); duelHint.textContent = 'İkiniz aynı anda ateş ettiniz. Düello tekrarlanıyor!'; }
+      if (d.t > T.at + 2) {
+        Object.assign(d, { t: DUEL_MOVE, goAt: T.goAt, goShown: 0, early: 0, earlyAt: 0, clicked: false, got: [], gotAt: 0, first: null, fires: [], landed: 0, endAt: 0, tie: null });
+        duelHint.textContent = d.hint; duelHint.classList.remove('warn');
+      }
+    }
+    function launchDuelBullet(b, p) {
+      const fig = activeFigs.get(p.id); if (fig) fig.recoil = 1;
+      armBullet(b, p.id, false); b.rotation.y = p.angle; b.visible = true; sfx.fire(); sfx.voice(charOf(p.id));
+    }
+    function duelBulletAt(b, p, x, t) {
+      b.position.set(x, MUZZLE_Y, 0);
+      if (b.userData.shape.userData.spin) b.userData.shape.rotation[b.userData.shape.userData.spin] = t * 16;
+      b.userData.tail.scale.z = clamp((Math.abs(x - p.x) - 0.7) / 1.45, 0.001, 1.7);
+    }
+    function sendDuelFire(id, delay, foul) { broadcast({ type: 'DUEL_FIRE', id, delay, foul }); addDuelFire(id, delay, foul); }
+    function addDuelFire(id, delay, foul) {
+      if (state.phase === 'FIRE' && state.fireData && state.fireData.duel) beginDuel(); // sekmesi arkada kalan yetişsin
+      if (state.phase !== 'DUEL' || !duel) return;
+      if (foul) {
+        duel.foul = foul; duelText('ERKEN BASTI!', 'word');
+        const q = duel.pl.find(p => p.id === foul); if (foul !== state.myId && q) duelHint.textContent = `${q.name} iki kez erken tıkladı ve kaybetti.`;
+      } else if (state.mode === 'guest' && duel.t < duel.goAt) duel.t = duel.goAt;
+      duel.fires.push({ id, at: duel.t + num(delay) });
+    }
+    function endDuel(fd) {
+      if (state.phase === 'LOBBY' || state.phase === 'GAME_OVER') return;
+      state.fireData = fd; bullets.forEach(b => b.visible = false);
+      (fd.killedIds || []).forEach(id => { const f = activeFigs.get(id), p = state.players.find(q => q.id === id); if (f && p && !(f.hitAnim > 0)) deathStart(f, p); });
+      beginOutcome();
+    }
+    function duelStep(dt, t) {
+      const d = duel; d.t += dt;
+      const c = d.t - 2.4;
+      if (d.t - dt < DUEL_MOVE) duelMove(d, dt);
+      if (d.foul) { /* sayım durdu */ }
+      else if (d.t < d.goAt) {
+        if (c >= 0) { const n = String(Math.max(1, 3 - Math.floor(c))); if (duelCount.textContent !== n) { duelText(n); sfx.click(); } }
+      } else if (!d.goShown) { d.goShown = performance.now(); duelText('ATEŞ ET!', 'go'); sfx.pop(); }
+      if (d.tie) duelTieStep(d);
+      else if (state.mode === 'host') {
+        if (d.got.length && !d.first && (d.got.length === 2 || d.t - d.gotAt >= DUEL_WAIT)) {
+          d.got.sort((a, b) => a.rt - b.rt); d.first = d.got[0].id;
+          const same = d.got[1] && d.got[1].rt - d.got[0].rt < DUEL_TIE;
+          if (same) sendDuelTie(); else sendDuelFire(d.first, 0);
+          if (d.got[1] && !same) sendDuelFire(d.got[1].id, clamp((d.got[1].rt - d.got[0].rt) / 1000, 0.08, 0.4));
+        }
+        if (!d.first && d.t > d.goAt + 8) {
+          const fd = { outcome: 'void', duel: true, resetAll: true, nextShrink: 0, summaryText: 'Kimse ateş etmedi, puan yok' };
+          broadcast({ type: 'DUEL_END', fireData: fd }); endDuel(fd); return;
+        }
+      }
+      if (!d.tie) d.fires.forEach(f => {
+        const p = d.pl.find(q => q.id === f.id), o = d.pl.find(q => q.id !== f.id);
+        if (!p || !o || f.done || d.t < f.at) return;
+        const b = bullets[p.slot % SLOT_COLORS.length], k = Math.min(1, (d.t - f.at) / DUEL_FLY), dir = Math.sin(p.angle);
+        if (!f.on) {
+          f.on = true; launchDuelBullet(b, p);
+        }
+        duelBulletAt(b, p, lerp(p.x + dir * 0.7, o.x - dir * 0.35, k), d.t);
+        if (k >= 1) {
+          f.done = true; d.landed++; d.endAt = d.t + 1.1; b.visible = false; sfx.hit();
+          burst(o.x, MUZZLE_Y, 0, 0xc48823, 14, 5);
+          const of = activeFigs.get(o.id); if (of) deathStart(of, o);
+          duelCount.textContent = '';
+        }
+      });
+      d.pl.forEach(p => { const f = activeFigs.get(p.id); if (f) animFig(f, p, false, dt, t); });
+      let fov = duelCam(d);
+      if (d.t < DUEL_MOVE) { const k = ease(d.t / DUEL_MOVE); camPosT.lerpVectors(d.cam, camPosT, k); camLookT.lerpVectors(d.look, camLookT, k); fov = lerp(d.fov, fov, k); }
+      camera.position.copy(camPosT); camLookCur.copy(camLookT);
+      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      if (state.mode === 'host' && d.landed && d.landed === d.fires.length && d.t > d.endAt) {
+        const w = d.pl.find(p => p.id === d.first), dead = d.fires.map(f => d.pl.find(p => p.id !== f.id).id);
+        const fd = {
+          outcome: 'dead_victory', duel: true, resetAll: true, nextShrink: 0, winnerId: w.id, killedIds: dead,
+          summaryText: d.foul ? `Rakibi iki kez erken bastı · ${w.name} +1 puan!` : `${w.name} önce ateş etti · +1 puan!`,
+          playersState: state.players.map(p => ({ id: p.id, score: p.score + (p.id === w.id ? 1 : 0), alive: p.alive && !dead.includes(p.id), upgrade: p.upgrade }))
+        };
+        broadcast({ type: 'DUEL_END', fireData: fd }); endDuel(fd);
+      }
+    }
+
     function beginOutcome() {
       const fd = state.fireData;
+      if (fd && fd.outcome === 'duel') { beginDuel(); return; }
       if (fd && fd.playersState) {
         fd.playersState.forEach(ps => {
           const p = state.players.find(pl => pl.id === ps.id);
@@ -4275,7 +4519,12 @@
       ui.lbTop.classList.remove('active'); ui.lbBot.classList.remove('active'); ui.vignette.classList.remove('active');
       updateHud();
 
-      if (fd.outcome === 'dead_victory') {
+      if (fd.duel) {
+        showBanner(fd.winnerId ? 'DÜELLO KAZANANI!' : 'DÜELLO İPTAL', fd.summaryText, 2100);
+        state.timer += 1.4; // önce sonuç görünsün, sonra kamera yukarı süzülsün
+        const f0 = computeFittedCamera(ARENA_STAGES[0]); fittedCamPos.copy(f0.pos); fittedCamTarget.copy(f0.target);
+        ui.banner.style.top = '24%'; // düşen rakibin üstünü kapatmasın
+      } else if (fd.outcome === 'dead_victory') {
         showBanner('ÖLÜ GALİBİYET!', fd.summaryText || 'Son nefesini vermeden vurdu!', 2100);
       } else if (fd.outcome === 'miss') {
         showBanner(`ALAN KÜÇÜLDÜ: ${ARENA_STAGES[fd.nextShrink]}m`, 'Kimse vurulamadı', 1800);
@@ -4643,7 +4892,8 @@
       if (fig.fur) fig.fur.visible = _figV.copy(camera.position).sub(fig.root.position).lengthSq() < 150;
 
       const ph = state.phase, dead = fig.hitAnim > 0;
-      const arm = ph === 'REVEAL' || ph === 'FIRE' ? 'aim' : (ph === 'STEALTH' || ph === 'STEALTH_WAIT') ? (p.locked ? 'aim' : 'ready') : ph === 'OUTCOME' ? 'low' : 'ready';
+      A.angry = lerp(A.angry || 0, ph === 'DUEL' && !dead ? 1 : 0, 1 - Math.exp(-dt * 5)); poseBrows(fig, A.angry);
+      const arm = ph === 'REVEAL' || ph === 'FIRE' || ph === 'DUEL' ? 'aim' : (ph === 'STEALTH' || ph === 'STEALTH_WAIT') ? (p.locked ? 'aim' : 'ready') : ph === 'OUTCOME' ? 'low' : 'ready';
       const jy = poseRig(fig, { arm, vic: victory, dead }, dt, t);
       b.position.set(0, jy, 0); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1);
       if (fig.popTimer > 0) {
@@ -4675,6 +4925,7 @@
     function step(dt) {
       simTime += dt;
       const t = simTime;
+      if (duel && state.phase !== 'DUEL') { duel = null; duelUi.classList.add('hidden'); }
 
       // Smooth tema renk geçişleri (~3-4 sn boyunca yumuşak)
       const tl = Math.min(1, dt * 1.1);
@@ -4959,11 +5210,24 @@
         }
         getAlivePlayers().forEach(p => { const f = activeFigs.get(p.id); if (f) animFig(f, p, false, dt, t); });
         if (state.impactDone) { state.timer -= dt; if (state.timer <= 0) beginOutcome(); }
+      } else if (state.phase === 'DUEL' && duel) {
+        duelStep(dt, t);
       } else if (state.phase === 'OUTCOME') {
         state.timer -= dt;
         state.players.forEach(p => { const f = activeFigs.get(p.id); if (f && f.root.visible) animFig(f, p, false, dt, t); });
-        camPosT.copy(fittedCamPos); camLookT.copy(fittedCamTarget);
-        camera.fov = lerp(camera.fov, 38, dt * 5); camera.updateProjectionMatrix();
+        const df = state.fireData && state.fireData.duel ? state.fireData : null;
+        if (df) {
+          if (state.timer < 1.5) { // omuz üstünden yukarı süzülerek dön
+            if (!df._c) { df._c = camera.position.clone(); df._l = camLookCur.clone(); df._f = camera.fov; }
+            const k = ease(clamp(1 - state.timer / 1.5, 0, 1));
+            camPosT.lerpVectors(df._c, fittedCamPos, k); camLookT.lerpVectors(df._l, fittedCamTarget, k);
+            camera.fov = lerp(df._f, 38, k); camera.updateProjectionMatrix();
+            camera.position.copy(camPosT); camLookCur.copy(camLookT);
+          }
+        } else {
+          camPosT.copy(fittedCamPos); camLookT.copy(fittedCamTarget);
+          camera.fov = lerp(camera.fov, 38, dt * 5); camera.updateProjectionMatrix();
+        }
         if (state.timer <= 0) afterOutcome();
       } else if (state.phase === 'SPEC_WAIT') {
         // Ateş/sonuç anında katılan izleyici: sıradaki tura kadar sahneyi görür
