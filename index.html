@@ -278,6 +278,7 @@
     }
     .banner-slim { display: flex; align-items: center; gap: 9px; padding: 3px 13px !important; border-radius: 999px !important; }
     .banner-slim.hidden { display: none; }
+    .lite * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     #raceLine { position: relative; margin-top: 5px; width: min(440px, 62vw); height: 34px; border-radius: 999px; padding: 0 22px; }
     #raceLine.hidden { display: none; }
     .rl-t { position: relative; height: 100%; }
@@ -286,6 +287,14 @@
     .rl-p { position: absolute; top: 17px; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2.5px solid; background: #efe6d6 center/cover; box-shadow: 0 1px 4px rgba(0,0,0,.4); transition: opacity .5s; }
     .rl-p.me { width: 40px; height: 40px; margin: -20px 0 0 -20px; border-width: 3px; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.5); z-index: 50 !important; }
     .rl-p.out { opacity: 0; }
+    #skyLine { position: fixed; left: 18px; top: 53%; transform: translateY(-50%); z-index: 20; width: 46px; height: min(430px, 56vh); border-radius: 999px; padding: 52px 0 54px; pointer-events: none; }
+    #skyLine.hidden { display: none; }
+    #skyLine::before { content: ''; position: absolute; left: 21px; top: 34px; bottom: 34px; width: 4px; border-radius: 4px; background: linear-gradient(0deg, #c45742, #d8a13c 32%, #6f8a75); }
+    #skyLine .rl-t::before { display: none; }
+    #skyLine .rl-p { left: 23px; }
+    .sl-h { position: absolute; top: 9px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 800; color: #2e2924; }
+    .dark-mode .sl-h { color: #f4efe6; }
+    .sl-s { position: absolute; bottom: 7px; left: 0; right: 0; text-align: center; font-size: 20px; line-height: 1; }
     .banner-slim #bannerTitle { font-size: 13px; white-space: nowrap; }
     .banner-slim #bannerSub { margin: 0; text-transform: none; letter-spacing: 0; font-size: 11.5px; }
     .banner-anim { animation: bannerPop 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
@@ -511,6 +520,15 @@
     </div>
   </div>
 
+  <!-- Gökyüzü ve Parkur: elenen, kimi izleyeceğini seçer -->
+  <div id="watchBar" class="fixed left-1/2 -translate-x-1/2 z-30 hidden" style="bottom:12px">
+    <div class="glass-card rounded-full p-1.5 flex items-center gap-1.5 text-[#2e2924] whitespace-nowrap">
+      <button id="btnWatchPrev" class="btn-soft rounded-full px-3.5 py-2 text-[13px] font-extrabold" title="A ya da ←">◀ Önceki</button>
+      <div class="px-2 text-center" style="min-width:116px"><div class="text-[10px] font-bold text-[#6e6052]">👀 İzliyorsun</div><div class="text-[14px] font-extrabold flex items-center justify-center gap-1.5"><span id="watchDot" style="width:9px;height:9px;border-radius:99px"></span><span id="watchName" class="truncate" style="max-width:130px"></span></div></div>
+      <button id="btnWatchNext" class="btn-soft rounded-full px-3.5 py-2 text-[13px] font-extrabold" title="D ya da →">Sonraki ▶</button>
+    </div>
+  </div>
+
   <!-- Ev düğmesi menüsü -->
   <div id="kickMenu" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#2e2924]/35" role="dialog" aria-modal="true">
     <div class="glass-card rounded-3xl w-full max-w-xs p-5 text-center">
@@ -554,6 +572,7 @@
     <div id="bannerTitles" class="hidden mt-2 flex-wrap items-center justify-center gap-1.5"></div>
   </div>
 
+  <div id="skyLine" class="glass-card hidden"><div class="sl-h"></div><div class="rl-t"></div><div class="sl-s">⛈️</div></div>
   <div id="runVeil" style="position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0"></div>
   <div id="funCard" class="side-card hidden"></div>
   <div id="upCard" class="side-card hidden"></div>
@@ -848,7 +867,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v28-';
+    const PEER_PREFIX = 'golge-duello-3d-v29-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -3247,7 +3266,7 @@
 
     // Çizgiler yol boyunca sabit aralıkla dizilir, duvarda kırpılıp sekmeden sonra kaldığı yerden sürer:
     // nişan hızlı dönse de çizgi sayısı ve aralığı değişmediği için titremez
-    function updateAimLineVis(line, ox, oz, angle, size, locked, baseHex, hasBounce = false, offs = [0]) {
+    function updateAimLineVis(line, ox, oz, angle, size, locked, baseHex, nBounce = 0, offs = [0]) {
       // Disko'da kendi çizgin renk renk akar, vuruşlarda yumuşakça parlar
       const rgb = !!line.rgb; line.rgb = false;
       if (rgb) line.mat.color.setRGB(1, 1, 1); else line.mat.color.setHex(baseHex).convertSRGBToLinear();
@@ -3256,9 +3275,10 @@
       offs.forEach((off, oi) => {
       const ang = angle + off, dx = Math.sin(ang), dz = Math.cos(ang), h1 = rayArena(ox, oz, ang, half);
       const legs = [{ x: ox, z: oz, dx, dz, a: ang, s0: 0, len: h1.t }];
-      if (hasBounce && h1.t > 0.1) {
-        const dot = dx * h1.nx + dz * h1.nz, rx = dx - 2 * dot * h1.nx, rz = dz - 2 * dot * h1.nz, a = Math.atan2(rx, rz);
-        legs.push({ x: h1.x, z: h1.z, dx: rx, dz: rz, a, s0: h1.t, len: rayArena(h1.x + h1.nx * 0.02, h1.z + h1.nz * 0.02, a, half).t });
+      for (let k = 0, h = h1, px = dx, pz = dz; k < nBounce && h.t > 0.05; k++) { // merminin yoluyla aynı
+        const dot = px * h.nx + pz * h.nz, rx = px - 2 * dot * h.nx, rz = pz - 2 * dot * h.nz, a = Math.atan2(rx, rz), l = legs[legs.length - 1];
+        const h2 = rayArena(h.x + h.nx * 0.03, h.z + h.nz * 0.03, a, half);
+        legs.push({ x: h.x, z: h.z, dx: rx, dz: rz, a, s0: l.s0 + l.len, len: h2.t }); h = h2; px = rx; pz = rz;
       }
       const end = legs[legs.length - 1], total = end.s0 + end.len, step = locked ? 0.56 : 0.92, hl = locked ? 0.4 : 0.2;
       for (let s = 0.8; s - hl < total && n < MAX_DASH - 1; s += step) {
@@ -3716,7 +3736,8 @@
       gok: [[['A','D'],'sağa sola git, zıplama kendiliğinden'],['🌈','Gökkuşağı seni yukarı fırlatır'],['🔴','Zıpzıp top, çarptığın yerden seni geri fırlatır'],['👟','Birinin kafasına basarsan o düşer, sen yükselirsin']]
     };
     const WIN = {'kos':'Kayaya yakalanan elenir. Son kalan, süre biterse en öndeki puanı alır','patates':'Bomba kimde patlarsa o elenir, oyun kalanlarla sürer','sandalye':'Açıkta kalan elenir, oyun kalanlarla sürer','zemin':'Düşen elenir, son kalan puanı alır','altin':'Süre bitince en az altını olan elenir','gok':'Fırtınaya düşen elenir. Son kalan, süre biterse en yüksekteki puanı alır'};
-    const introTime = f => !f ? 0 : f.id === 'korku' ? 2.6 : HOW[f.id] || f.id === 'boss' ? 6.5 : 4; // kartı okuma süresi, hızlı modda da aynı
+    const LONG_CARD = ['kos', 'gok', 'patates', 'yer', 'boss']; // kuralı gerçekten okunması gerekenler
+    const introTime = f => !f ? 0 : f.id === 'korku' ? 2.6 : LONG_CARD.includes(f.id) ? 6.5 : HOW[f.id] ? 4 : 2; // kartı okuma süresi, hızlı modda da aynı
     // Kart sahanın solundaki boşluğa sığıyorsa orada, sığmıyorsa altta durur
     function placeCard(box) {
       const gap = innerWidth / 2 - innerHeight * 0.49, low = gap < 275;
@@ -3772,7 +3793,7 @@
     const barrels = p => funIs('cift') ? [0, Math.PI] : funIs('catal') ? FAN3 : isBoss(p) ? bossFan(state.fun.hp) : [0];
     const OWN_GUN = ['fuze', 'pinpon', 'cift', 'catal', 'miknatis'];
     const upNow = p => !p.upgrade || !playPhase() ? p.upgrade : openOn() ? null : OWN_GUN.includes(funId()) && p.upgrade !== 'vest' ? null : p.upgrade;
-    const bounces = p => upNow(p) === 'bounce' || funIs('pinpon');
+    const bounces = p => funIs('pinpon') ? 2 : upNow(p) === 'bounce' ? 1 : 0; // kaç duvardan seker
     const speedOf = p => funIs('turbo') ? 1.75 : funIs('salyangoz') ? 0.35 : funIs('patates') && state.fun.bomb === p.id ? 1.15 : funIs('buz') ? 1.2 : funIs('sandalye') ? 0.85 : 1;
     const stealthPassed = () => getTiming().stealth - state.timer;
     const windAngle = () => state.fun.a[Math.min(2, Math.floor(clamp(stealthPassed() / getTiming().stealth, 0, 0.999) * 3))];
@@ -4367,10 +4388,10 @@
       const L = 30, N = 5, D = new THREE.Object3D(), C = new THREE.Color(), lump = (w, h, amp, q) => { const o = new THREE.SphereGeometry(1, w, h), p = o.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amp * (Math.sin(x * 4.1 + q) * Math.cos(z * 3.7 + q * 2) + 0.6 * Math.sin(y * 6.3 + x * 2.9 + q)); p.setXYZ(i, x * k, y * k, z * k); } o.computeVertexNormals(); return o; };
       const inst = (p, geo, m, l) => { const o = new THREE.InstancedMesh(geo, m, l.length); l.forEach((q, i) => { D.position.set(q.x, q.y || 0, q.z); D.rotation.set(q.rx || 0, q.ry || 0, q.rz || 0); D.scale.set(q.sx || q.s || 1, q.sy || q.s || 1, q.sz || q.sx || q.s || 1); D.updateMatrix(); o.setMatrixAt(i, D.matrix); o.setColorAt(i, C.copy(linHex(q.c)).multiplyScalar(q.b || 1)); }); o.frustumCulled = false; p.add(o); return o; };
       const grassM = K(0x7f9a58, 'felt', 0.3), roadM = K(0xc3a47a, 'stone', 0.34), leafM = K(0xffffff, 'leaf', 0.62), barkM = K(0xffffff, 'bark', 0.8), stoneM = K(0xffffff, 'stone', 0.8), edgeM = K(0x6d5138, 'bark', 0.7), dashM = K(0xe2cfa8, 'plaster', 0.5);
-      const leafy = lump(18, 13, 0.13, 1.3), stoneG = lump(14, 10, 0.14, 4.2), trunkG = new THREE.CylinderGeometry(0.13, 0.24, 2.2, 10).translate(0, 1.1, 0), blade = new THREE.CylinderGeometry(0.006, 0.05, 0.42, 4).translate(0, 0.21, 0), flat = (w, l) => new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), greens = [0x6f8f4c, 0x5d7f42, 0x7f9a55, 0x4f7040, 0x8f9c52, 0xa8924a];
+      const dashF = new THREE.PlaneGeometry(0.09, 1.3).rotateX(-Math.PI / 2), leafy = lump(14, 9, 0.13, 1.3), stoneG = lump(14, 10, 0.14, 4.2), trunkG = new THREE.CylinderGeometry(0.13, 0.24, 2.2, 10).translate(0, 1.1, 0), blade = new THREE.CylinderGeometry(0.006, 0.05, 0.42, 4).translate(0, 0.21, 0), flat = (w, l) => new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), greens = [0x6f8f4c, 0x5d7f42, 0x7f9a55, 0x4f7040, 0x8f9c52, 0xa8924a];
       const parts = Array.from({ length: N }, () => {
         const q = new THREE.Group(); add(q, flat(110, L), grassM, 0, -0.06, 0); add(q, flat(6.7, L), roadM); [-3.45, 3.45].forEach(x => { const e = add(q, new THREE.CylinderGeometry(0.15, 0.15, L, 10).rotateX(Math.PI / 2), edgeM, x, 0.06, 0); e.scale.y = 0.8; });
-        [-1.05, 1.05].forEach(x => { for (let i = 0; i < 10; i++) add(q, flat(0.09, 1.3), dashM, x, 0.012, -L / 2 + 1.5 + i * 3); });
+        inst(q, dashF, dashM, Array.from({ length: 20 }, (_, i) => ({ x: i < 10 ? -1.05 : 1.05, y: 0.012, z: -L / 2 + 1.5 + (i % 10) * 3, c: 0xffffff })));
         const tr = [], cr = [], st = [], gr = [];
         for (let i = 0; i < 24; i++) { const sg = i % 2 ? 1 : -1, x = sg * (i < 10 ? R(7.6, 5.6) : R(26, 9)), z = -L / 2 + R(L), h = R(1.45, 0.85) * (i < 10 ? 0.95 : 1.3), c = pick(greens); tr.push({ x, z, s: h, ry: R(6), c: 0x6d5138 }); for (let j = 0; j < 5; j++) { const a = j * 1.57 + R(0.6), d = j === 4 ? 0 : 0.62; cr.push({ x: x + Math.sin(a) * d * h, z: z + Math.cos(a) * d * h, y: (j === 4 ? 3.1 : 2.2 + R(0.5)) * h, sx: R(1, 0.8) * h, sy: R(0.85, 0.7) * h, ry: R(6), c, b: R(1.15, 0.85) + (j === 4 ? 0.1 : 0) }); } }
         for (let i = 0; i < 14; i++) st.push({ x: (i % 2 ? 1 : -1) * R(12, 4.1), z: -L / 2 + R(L), y: 0.05, sx: R(0.5, 0.16), sy: R(0.3, 0.12), ry: R(6), c: 0x99968a });
@@ -4429,14 +4450,28 @@
     }
     function raceLine(dt) {
       const el = document.getElementById('raceLine'), g = state.gm, on = runOn() && g && g.run && (state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW' || state.phase === 'BOOM'); el.classList.toggle('hidden', !on); if (!on) return;
-      const T = el.firstElementChild; if (g.rl === undefined) { g.rl = {}; g.rm = 12; T.querySelectorAll('.rl-p').forEach(e => e.remove()); state.players.forEach(p => { if (!p.rn) return; const e = document.createElement('div'); e.className = 'rl-p' + (p.id === state.myId ? ' me' : ''); e.style.borderColor = SLOT_COLORS[p.slot % SLOT_COLORS.length].css; e.style.backgroundImage = `url(${faceOf(p.char)})`; e.title = p.name; T.appendChild(e); g.rl[p.id] = { e }; }); }
+      const T = el.firstElementChild; if (g.rl === undefined) { g.rl = {}; g.rm = 12; T.querySelectorAll('.rl-p').forEach(e => e.remove()); state.players.forEach(p => { if (!p.rn) return; const e = document.createElement('div'); e.className = 'rl-p' + (p.id === state.myId ? ' me' : ''); e.style.borderColor = SLOT_COLORS[p.slot % SLOT_COLORS.length].css; e.title = p.name; T.appendChild(e); g.rl[p.id] = { e, c: p.char }; }); }
+      const nf = Object.values(g.rl).find(q => q.c); if (nf) { nf.e.style.backgroundImage = `url(${faceOf(nf.c)})`; nf.c = 0; } // kare başına bir yüz: tur başı takılmaz
       const L = state.players.filter(p => g.rl[p.id] && p.rn), al = L.filter(p => p.alive), lo = ROCK_HIT - ROCK_GAP, top = Math.max(4, ...al.map(p => p.rn.o)); g.rm = lerp(g.rm, top + 1, 1 - Math.exp(-dt * 2));
+      const w = canWatch() ? watched() : null, big = w ? w.id : state.myId;
       let last = 9, lf = 0; L.sort((a, b) => b.rn.o - a.rn.o || a.slot - b.slot).forEach((p, i) => { // solda kaya, sağda önde giden; yan yana olanlar hafif kayık durur
         const q = g.rl[p.id], x = clamp((p.rn.o - lo) / (g.rm - lo), 0, 1); q.x = lerp(q.x === undefined ? x : q.x, x, 1 - Math.exp(-dt * 8)); lf = p.alive && last - x < 0.02 ? lf + 1 : 0; if (p.alive) last = x; q.f = lerp(num(q.f), lf * 9, 1 - Math.exp(-dt * 8));
-        q.e.style.left = `calc(${(q.x * 100).toFixed(2)}% - ${q.f.toFixed(1)}px)`; q.e.style.zIndex = 20 - i; q.e.classList.toggle('out', !p.alive); });
+        q.e.style.left = `calc(${(q.x * 100).toFixed(2)}% - ${q.f.toFixed(1)}px)`; q.e.style.zIndex = 20 - i; q.e.classList.toggle('me', p.id === big); q.e.classList.toggle('out', !p.alive); });
+    }
+    // Gökyüzü: herkesin yüksekliği; altta fırtına, üstte en yüksekteki
+    function skyLine(dt) {
+      const el = document.getElementById('skyLine'), g = state.gm, on = skyOn() && g && g.sky && state.phase === 'STEALTH'; el.classList.toggle('hidden', !on); if (!on) return;
+      const T = el.children[1], at = p => p.id === state.myId || p.rz === undefined ? p.z : p.rz;
+      if (!g.rl) { g.rl = {}; T.textContent = ''; getSeated().forEach(p => { if (!p.alive) return; const e = document.createElement('div'); e.className = 'rl-p'; e.style.borderColor = SLOT_COLORS[p.slot % SLOT_COLORS.length].css; T.appendChild(e); g.rl[p.id] = { e, c: p.char }; }); }
+      const nf = Object.values(g.rl).find(q => q.c); if (nf) { nf.e.style.backgroundImage = `url(${faceOf(nf.c)})`; nf.c = 0; }
+      const L = state.players.filter(p => g.rl[p.id]), lo = skyS(g), top = Math.max(lo, ...L.filter(p => p.alive).map(at)), hi = Math.max(lo + 11, top + 1); g.rm = g.rm === undefined ? hi : Math.max(lo + 1, lerp(g.rm, hi, 1 - Math.exp(-dt * 2)));
+      const w = canWatch() ? watched() : null, big = w ? w.id : state.myId; el.firstElementChild.textContent = Math.max(0, Math.round(top)) + ' m';
+      let last = 9, lf = 0; L.sort((a, b) => at(b) - at(a) || a.slot - b.slot).forEach((p, i) => {
+        const q = g.rl[p.id], y = clamp((at(p) - lo) / (g.rm - lo), 0, 1); if (p.alive) { q.y = lerp(q.y === undefined ? y : q.y, y, 1 - Math.exp(-dt * 8)); lf = last - y < 0.05 ? lf + 1 : 0; last = y; } q.f = lerp(num(q.f), lf * 11, 1 - Math.exp(-dt * 8));
+        q.e.style.top = `${((1 - num(q.y)) * 100).toFixed(2)}%`; q.e.style.marginLeft = (p.id === big ? -20 : -15) + q.f + 'px'; q.e.style.zIndex = 20 - i; q.e.classList.toggle('me', p.id === big); q.e.classList.toggle('out', !p.alive); });
     }
     function runFrame(dt) {
-      raceLine(dt);
+      raceLine(dt); skyLine(dt);
       const V = runViz, g = state.gm, on = runOn() && g && g.run, U = V.back.material.uniforms, cy = camera.position.y - RUN_Y; V.g.visible = runK > 0.001 && cy > -14; if (!V.g.visible) { if (V.was) { V.was = false; activeFigs.forEach(f => figFade(f, 0)); } return; } V.was = true;
       const live = on && state.phase === 'STEALTH', s = runCam.s, far = 64; if (live && state.mode === 'guest') g.el += dt;
       U.k.value = clamp((cy + 14) / 12, 0, 1); U.t.value = simTime; U.n.value += ((isDarkMode ? 1 : 0) - U.n.value) * Math.min(1, dt * 2); U.f.value.copy(scene.fog.color); V.back.position.x = camera.position.x;
@@ -4469,7 +4504,7 @@
       });
     }
     function gmFrame(dt) {
-      skyFrame(dt); runFrame(dt); stepCard();
+      skyFrame(dt); runFrame(dt); stepCard(); watchFrame();
       const V = gmViz, g = state.gm, on = !!g && gmOn() && playPhase() && state.phase !== 'SPEC_WAIT', S = state.targetArenaSize, live = state.phase === 'STEALTH';
       V.track.visible = on && !!g.ch && g.m; V.hole.visible = V.tiles.visible = on && !!g.v;
       V.chairs.forEach((c, i) => { if (!on || !g.ch || !g.ch[i]) { c.visible = false; c.scale.setScalar(0.01); } });
@@ -6112,7 +6147,7 @@
         let totalDur = bestT / speed;
         let endX = path[0].ex, endZ = path[0].ez;
 
-        let left = funIs('pinpon') ? 2 : hasBounce ? 1 : 0, wc = w1, ac = ang;
+        let left = bounces(shooter), wc = w1, ac = ang;
         while (!hitTargetId && left-- > 0 && wc.t > 0.05) {
           const dx1 = Math.sin(ac), dz1 = Math.cos(ac);
           const dot = dx1 * wc.nx + dz1 * wc.nz;
@@ -6763,6 +6798,7 @@
       keys[k] = true; keys[e.code] = true;
       if ((state.phase === 'STEALTH' || state.phase === 'ORB_PREVIEW') && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       sfx.unlock();
+      if (!e.repeat && canWatch()) { if (e.code === 'KeyA' || e.code === 'ArrowLeft') watchMove(-1); else if (e.code === 'KeyD' || e.code === 'ArrowRight') watchMove(1); }
       const me = state.phase === 'STEALTH' && !e.repeat ? getMe() : null;
       if (me && me.alive && runOn() && state.gm && state.gm.in) { const c = { KeyA: 'L', ArrowLeft: 'L', KeyD: 'R', ArrowRight: 'R', KeyW: 'U', ArrowUp: 'U', Space: 'U', KeyS: 'D', ArrowDown: 'D' }[e.code]; if (c) { if (state.gm.in.length < 4) state.gm.in.push(c); return; } }
       if (me && me.alive) {
@@ -7067,6 +7103,23 @@
       if (A.w.vic > 0.05) { victoryDance(fig, { angle: yaw }, P.t, sstep(0.1, 0.95, A.w.vic)); if (P.act !== 'win' && fig.charId === 'palamut') fig.root.rotation.y = yaw; }
     }
 
+    // Elenenin izlediği kişi: önce en öndeki; o da elenirse yine en öndekine geçilir
+    let watchId = null; const watchY = { id: null, y: 0, g: 0, dn: false };
+    const watchList = () => getAlivePlayers().filter(p => p.id !== state.myId).sort((a, b) => a.slot - b.slot);
+    function watched() {
+      const m = getMe(); if (m && m.alive) { watchId = null; return null; }
+      const l = watchList(), at = p => runOn() ? (p.rn ? p.rn.o : 0) : p.rz === undefined ? p.z : p.rz;
+      const w = l.find(p => p.id === watchId) || l.slice().sort((a, b) => at(b) - at(a))[0] || null; watchId = w ? w.id : null; return w;
+    }
+    const canWatch = () => (skyOn() || runOn()) && state.phase === 'STEALTH' && !(getMe() || {}).alive;
+    function watchMove(d) { if (!canWatch() || !watched()) return; const l = watchList(); watchId = l[(l.findIndex(p => p.id === watchId) + d + l.length) % l.length].id; sfx.pop(); watchFrame(); }
+    function watchFrame() {
+      const el = document.getElementById('watchBar'), w = canWatch() ? watched() : null; el.classList.toggle('hidden', !w); if (!w) return;
+      document.getElementById('watchName').textContent = w.name; document.getElementById('watchDot').style.background = SLOT_COLORS[w.slot % SLOT_COLORS.length].css;
+      el.style.bottom = document.getElementById('specBar').classList.contains('hidden') ? '12px' : '62px';
+      const one = watchList().length < 2; ['btnWatchPrev', 'btnWatchNext'].forEach(i => { const b = document.getElementById(i); b.disabled = one; b.style.opacity = one ? 0.4 : 1; });
+    }
+    [['btnWatchPrev', -1], ['btnWatchNext', 1]].forEach(([i, d]) => document.getElementById(i).addEventListener('click', e => { e.currentTarget.blur(); watchMove(d); }));
     let skyK = 0; const skyCam = { p: new THREE.Vector3(), l: new THREE.Vector3(), s: 0 }; // gökyüzü kamerasına geçiş (0 yerde, 1 gökte)
     let runK = 0; const runCam = { p: new THREE.Vector3(), l: new THREE.Vector3(), o: 0, x: 0, c: 0, s: 0, a: null }; // parkur kamerasına geçiş
     function runCamera(dt) {
@@ -7074,7 +7127,7 @@
       runK = on ? Math.min(1, runK + dt / 2.6) : Math.max(0, runK - dt / 2);
       if (!(runK > 0)) { if (veil.style.opacity !== '0') veil.style.opacity = '0'; return; }
       if (on) {
-        const m = getMe(), al = getAlivePlayers(), mine = m && m.alive && m.rn, w = mine ? m : al.slice().sort((a, b) => (b.rn ? b.rn.o : 0) - (a.rn ? a.rn.o : 0))[0], b = w && w.rn;
+        const m = getMe(), al = getAlivePlayers(), mine = m && m.alive && m.rn, w = mine ? m : watched() || al[0], b = w && w.rn;
         if (b) { const o = mine ? b.o : num(b.so), k = C.a === g ? 1 - Math.exp(-dt * (mine ? 4.5 : 2.5)) : 1; C.o = lerp(C.o, o, k); C.x = lerp(C.x, (mine || w.rx === undefined ? w.x : w.rx) * 0.6, k); C.c = lerp(C.c, 1 - sstep(3.6, 8, ROCK_GAP + o), C.a === g ? 1 - Math.exp(-dt * 3) : 1); C.a = g; }
         C.s = runDist(g.el, g.uz) + C.o;
       }
@@ -7494,8 +7547,9 @@
       camera.position.lerp(camPosT, Math.min(1, dt * spd));
       camLookCur.lerp(camLookT, Math.min(1, dt * spd));
       if (skyOn() && state.gm && state.gm.sky) { skyK = Math.min(1, skyK + dt / 1.9);
-        const g = state.gm, S = skyS(g), m = getMe(), al = getAlivePlayers(); let want = S; // kamera kendi basamağını izler; izleyici öndekilerle fırtınanın arasına bakar
-        if (m && m.alive && m.sk) want = Math.max(S, Math.min(Math.max((m.sk.g || 0) - 1.4, m.z - 6), m.z + 1.5)); else if (al.length) want = Math.max(S, S + (Math.max(...al.map(p => p.rz === undefined ? p.z : p.rz)) - S - 7) * 0.6);
+        const g = state.gm, S = skyS(g), m = getMe(), al = getAlivePlayers(); let want = S; // kamera kendi basamağını izler; elenen seçtiği kişininkini
+        if (m && m.alive && m.sk) want = Math.max(S, Math.min(Math.max((m.sk.g || 0) - 1.4, m.z - 6), m.z + 1.5)); else if (al.length) { const w = watched() || al[0], y = w.rz === undefined ? w.z : w.rz, q = watchY; if (q.id !== w.id) { q.id = w.id; q.g = y - 1; q.y = y; q.dn = false; }
+          if (y > q.y && q.dn) q.g = q.y; if (y !== q.y) q.dn = y < q.y; q.y = y; want = Math.max(S, Math.min(Math.max(q.g - 1.4, y - 6), y + 1.5)); }
         skyCam.s = g.cam ? lerp(skyCam.s, want, 1 - Math.exp(-dt * 3.2)) : want; g.cam = true; skyCam.s = Math.max(skyCam.s, S); } else skyK = Math.max(0, skyK - dt / Math.min(2.4, 1.6 + skyCam.s / 70));
       if (skyK > 0) {
         skyCam.p.copy(camera.position); skyCam.l.copy(camLookCur);
@@ -7511,6 +7565,29 @@
       let left = Math.min(clock.getDelta(), maxCatchUp);
       while (left > 0.0001) { const d = Math.min(left, 0.05); step(d); left -= d; }
     }
+    // Parkur sahanın çok üstünde geçer: kamera oradayken alttaki saha, orman ve gölgeler boşuna çizilmesin
+    const hidden = [];
+    function drawScene() {
+      const lite = runK >= 1 && !(skyK > 0);
+      if (lite) {
+        const figs = new Set(); activeFigs.forEach(f => figs.add(f.root));
+        scene.children.forEach(c => { if (c.visible && !c.isLight && c !== runViz.g && !figs.has(c) && c.position.y < RUN_Y - 20) { c.visible = false; hidden.push(c); } });
+      }
+      renderer.shadowMap.autoUpdate = !lite;
+      renderer.render(scene, camera);
+      while (hidden.length) hidden.pop().visible = true;
+    }
+    // Parkurda kare süresi uzarsa çözünürlük adım adım iner; parkur bitince eski hâline döner
+    const fullPR = renderer.getPixelRatio(), autoRes = { pr: fullPR, t: 0, n: 0, last: 0 };
+    function stepRes(now) {
+      const A = autoRes, run = runK >= 1, ms = now - A.last; A.last = now;
+      const want = runK > 0 ? A.pr : fullPR; if (Math.abs(renderer.getPixelRatio() - want) > 0.001) renderer.setPixelRatio(want);
+      if (document.body.classList.contains('lite') !== runK > 0) document.body.classList.toggle('lite', runK > 0);
+      if (!run || ms > 400) { A.t = A.n = 0; return; }
+      A.t += ms; if (++A.n < 30) return;
+      const avg = A.t / A.n; A.t = A.n = 0;
+      if (avg > 22 && A.pr > 0.6) A.pr = Math.max(0.6, A.pr * (avg > 34 ? 0.7 : 0.85));
+    }
     let lastFrameAt = 0, weatherAt = 0;
     function loop() {
       requestAnimationFrame(loop);
@@ -7518,7 +7595,7 @@
       lastFrameAt = performance.now();
       advance(0.3);
       updateWeather(Math.min(0.1, Math.max(0, (lastFrameAt - weatherAt) / 1000))); weatherAt = lastFrameAt;
-      renderer.render(scene, camera);
+      stepRes(lastFrameAt); drawScene();
       renderRoomPreview(simTime);
       syncNameTags();
     }
