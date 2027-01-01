@@ -838,7 +838,7 @@
     /* =========================================================================
        1. SABİTLER, RENKLER, UPGRADE'LER & TEMALAR
        ========================================================================= */
-    const PEER_PREFIX = 'golge-duello-3d-v25-';
+    const PEER_PREFIX = 'golge-duello-3d-v27-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const MAX_PLAYERS = 8;
     const MIN_PLAYERS = 2;
@@ -923,6 +923,18 @@
         cope: 0xc6d8ea, copeDark: 0x64778f,
         hemi: 0xeaf3ff, hemiInt: 0.82, hemiDarkInt: 0.5,
         sun: 0xfff0dc, sunInt: 1.0, sunDarkInt: 0.66,
+        rain: 0.0
+      },
+      {
+        id: 'club', label: 'Gece Kulübü',
+        bg: 0x0b0912, bgDark: 0x07060c,
+        floor: 0xb7a8d2, floorDark: 0x8d80a8,
+        apron: 0x251f33, apronDark: 0x1d1828,
+        inf: 0x221d30, infDark: 0x1b1726,
+        wall: 0x4a3a6b, wallDark: 0x3a2c55,
+        cope: 0x8460c0, copeDark: 0x6f4fa8,
+        hemi: 0xc4baff, hemiInt: 0.85, hemiDarkInt: 0.62,
+        sun: 0xe2d8ff, sunInt: 0.85, sunDarkInt: 0.6,
         rain: 0.0
       }
     ];
@@ -1110,6 +1122,8 @@
        ========================================================================= */
     class AudioFX {
       constructor() { this.ctx = null; this.muted = false; }
+      // Bütün efektler buradan geçer: genel ses düzeyi tek yerden ayarlanır (disko müziğinin kendi ayarı var)
+      get out() { const c = this.ctx; if (!this._out || this._out.context !== c) { this._out = c.createGain(); this._out.gain.value = 0.78; this._out.connect(c.destination); } return this._out; }
       unlock() {
         try {
           if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1128,7 +1142,7 @@
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(g).connect(this.ctx.destination);
+        o.connect(g).connect(this.out);
         o.start(t); o.stop(t + dur + 0.02);
       }
       click() { this._tone(580, 380, 0.055, 'triangle', 0.08); }
@@ -1141,7 +1155,7 @@
         const c = this.ctx, t = c.currentTime, n = this._noise(t, 0.16), b = c.createBiquadFilter(), g = c.createGain();
         b.type = 'bandpass'; b.Q.value = 2.2; b.frequency.setValueAtTime(2200, t); b.frequency.exponentialRampToValueAtTime(7500, t + 0.12);
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-        n.connect(b).connect(g).connect(c.destination); this._tone(3100, 2300, 0.16, 'sine', 0.02, 0.02);
+        n.connect(b).connect(g).connect(this.out); this._tone(3100, 2300, 0.16, 'sine', 0.02, 0.02);
       }
       rocket() { this._tone(120, 420, 0.42, 'sawtooth', 0.09); this._tone(900, 260, 0.38, 'triangle', 0.05); }
       boom() { this._tone(130, 36, 0.32, 'triangle', 0.2); }
@@ -1176,7 +1190,7 @@
         if (o.vib) { const l = c.createOscillator(), g = c.createGain(); l.frequency.value = o.vib[0]; g.gain.value = o.vib[1]; l.connect(g).connect(osc.frequency); l.start(t); l.stop(t + dur + 0.1); }
         env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(vol, t + att);
         env.gain.setValueAtTime(vol, t + Math.max(att, dur * 0.5)); env.gain.setTargetAtTime(0, t + Math.max(att, dur * 0.5), dur * 0.17);
-        osc.connect(lp).connect(lp2).connect(env).connect(c.destination);
+        osc.connect(lp).connect(lp2).connect(env).connect(this.out);
         osc.start(t); osc.stop(t + dur + 0.25);
       }
       // Hayvan/insan sesi: perde eğrisi [saniye, Hz], ağız boşluğu süzgeçleri [Hz, Hz(son), keskinlik, güç]
@@ -1192,7 +1206,7 @@
           const l = c.createOscillator(), g = c.createGain(), m = c.createGain(); l.type = 'square'; l.frequency.value = o.rr; m.gain.value = 0.5; g.gain.value = 0.48;
           l.connect(g).connect(m.gain); env.connect(m); out = m; l.start(t); l.stop(t + dur);
         }
-        out.connect(c.destination);
+        out.connect(this.out);
         forms.forEach(([f, f2, q, k]) => {
           const b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.Q.value = q; g.gain.value = k;
           b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + dur); osc.connect(b).connect(g).connect(env);
@@ -1224,7 +1238,7 @@
             const x = this.ctx, w = x.currentTime + at + t, b = x.createBiquadFilter(), g = x.createGain();
             b.type = 'bandpass'; b.frequency.value = 700 + Math.random() * 900; b.Q.value = 1.4;
             g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime((0.12 + Math.random() * 0.08) * vol, w + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, w + 0.035);
-            this._noise(w, 0.045).connect(b).connect(g).connect(x.destination);
+            this._noise(w, 0.045).connect(b).connect(g).connect(this.out);
           }
         } else if (c === 'pamuk') { // ince, nazik bir mırıldanma: "hm-hmm"
           this._soft(P([[0, 640], [0.08, 660], [0.17, 655]]), 0.042 * vol, at, { att: 0.05, lp: 1500 });
@@ -1361,7 +1375,16 @@
           }
           for (let i = 0; i < 120; i++) { const x = R() * s, y = R() * s, q = 22 + R() * 58; for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) { const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, q); g.addColorStop(0, 'rgba(250,252,255,0.85)'); g.addColorStop(0.55, 'rgba(250,252,255,0.5)'); g.addColorStop(1, 'rgba(250,252,255,0)'); ctx.fillStyle = g; ctx.fillRect(x + ox - q, y + oy - q, q * 2, q * 2); } }
           speck(ctx, s, 900);
-        }, 5, 5)
+        }, 5, 5),
+        // Gece Kulübü: cilalı koyu pist, iki tonlu kareler
+        makeTex(512, (ctx, s) => {
+          ctx.fillStyle = '#2b2438'; ctx.fillRect(0, 0, s, s); const c = s / 4;
+          for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
+            box(ctx, x * c + 2, y * c + 2, c - 4, c - 4, 4); ctx.fillStyle = shade((x + y) % 2 ? [122, 108, 146] : [88, 77, 110], 8); ctx.fill();
+            const g = ctx.createLinearGradient(x * c, y * c, (x + 1) * c, (y + 1) * c); g.addColorStop(0, 'rgba(255,255,255,.13)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fill();
+          }
+          speck(ctx, s, 500);
+        })
       ];
     })();
     const floorFx = { a: 0, b: 0, k: 1, uB: { value: FLOOR_TEX[0] }, uK: { value: 0 } }; // iki desen arasında yumuşak geçiş
@@ -1626,7 +1649,10 @@
       [[-0.08, 1.27, 0.2], [0.08, 1.27, 0.2], [0, 0.92, 0.275], [0, 0.79, 0.288], [0, 0.66, 0.265]].forEach(([x, y, z], i) => put(vSnow, new THREE.SphereGeometry(i < 2 ? 0.026 : 0.031, 12, 10), feltK, x, Y + y, z));
       [-1, 1].forEach(k => { const a = put(vSnow, new THREE.CylinderGeometry(0.014, 0.024, 0.5, 8), twig, k * 0.44, Y + 0.94, 0.02); a.rotation.z = -k * 1.05; const b = put(vSnow, new THREE.CylinderGeometry(0.009, 0.013, 0.17, 6), twig, k * 0.6, Y + 1.09, 0.02); b.rotation.z = -k * 0.25; });
 
-      return [vClassic, vSunset, vNight, vMist, vSnow];
+      const vClub = new THREE.Group();
+      put(vClub, new THREE.CylinderGeometry(0.4, 0.48, 0.34, 28), new THREE.MeshStandardMaterial({ color: linHex(0x1a1722), roughness: 0.5 }), 0, Y + 0.17, 0);
+      put(vClub, new THREE.SphereGeometry(0.35, 28, 14, 0, 6.283, 0, 1.571), new THREE.MeshBasicMaterial(), 0, Y + 0.34, 0).name = 'clubLamp';
+      return [vClassic, vSunset, vNight, vMist, vSnow, vClub];
     })();
 
     const pillarGeo = roundBox(1.16, WALL_HEIGHT + 0.2, 1.16, 0.12), pillarCap = roundBox(1.3, 0.12, 1.3, 0.12);
@@ -1718,7 +1744,7 @@
     let weatherT = 0;
     function updateWeather(dt) {
       weatherT += dt; const t = weatherT;
-      for (let i = 0; i < weatherW.length; i++) weatherW[i] += ((i === activeThemeIdx ? 1 : 0) - weatherW[i]) * Math.min(1, dt * 1.1);
+      for (let i = 0; i < weatherW.length; i++) weatherW[i] += ((i === activeThemeIdx && !clubOn() ? 1 : 0) - weatherW[i]) * Math.min(1, dt * 1.1);
       const [wLeaf, wFire, wRain, wFog, wSnow] = weatherW, gust = 0.7 + Math.sin(t * 0.37) * 0.45 + Math.sin(t * 1.13) * 0.2;
 
       leafMesh.visible = wLeaf > 0.02;
@@ -2091,10 +2117,12 @@
     let sceneryIdx = 0, sceneryT = 1;
     function updateScenery(dt) {
       // Tema değişince eskisi yere iner, yenisi yükselir
-      if (sceneryIdx !== activeThemeIdx) { sceneryT -= dt * 1.5; if (sceneryT <= 0) { sceneryIdx = activeThemeIdx; sceneryT = 0; } }
+      const wantIdx = clubOn() ? CLUB_IDX : activeThemeIdx; // Disko'da manzaranın yerine gece kulübü gelir
+      if (sceneryIdx !== wantIdx) { sceneryT -= dt * (clubOn() ? 3 : 1.5); if (sceneryT <= 0) { clubProps(wantIdx === CLUB_IDX); sceneryIdx = wantIdx; sceneryT = 0; } }
       else if (sceneryT < 1) sceneryT = Math.min(1, sceneryT + dt * 1.1);
       const e = 1 - Math.pow(1 - clamp(sceneryT, 0, 1), 3), k = (state.arenaSize / 2 + 1.9) / (ARENA_STAGES[0] / 2 + 1.9);
       scenery.groups.forEach((g, i) => { g.visible = i === sceneryIdx; if (g.visible) g.scale.set(k, k * Math.max(0.001, e), k); });
+      stepClub(dt, k, e);
       NIGHT.value = lerp(NIGHT.value, isDarkMode ? 0 : 1, Math.min(1, dt * 1.6));
       const dusk = 1 - NIGHT.value; scenery.side.emissiveIntensity = 0.85 + dusk * 0.55;
       scenery.lights.forEach(l => {
@@ -2333,6 +2361,8 @@
       tgtSun.setHex(th.sun);
     }
 
+    // Gece kulübü eğlence modunda yalnızca Disko turunda görünür, normal tema olarak gelmez
+    const pickTheme = () => Math.floor(Math.random() * (THEMES.length - (state.funMode ? 1 : 0)));
     function setThemeSmooth(idx) {
       if (idx < 0 || idx >= THEMES.length) return;
       if (idx !== activeThemeIdx) {
@@ -3004,12 +3034,17 @@
         scene.remove(old.root); disposeFig(old); scene.add(f.root); activeFigs.set(pid, f);
       });
     }
+    // Ayak altı ışık halkası: ince parlak kenar, içe doğru yumuşakça sönen renk. Kendi halkan nefes alır, diğerleri biraz soluk
+    const RING_FS = `varying vec2 u; uniform vec3 c; uniform float a, r;
+      void main(){ float d = length(u), rim = smoothstep(r - 0.055, r - 0.02, d) * smoothstep(r + 0.03, r, d), glow = smoothstep(0.1, r, d) * step(d, r) * 0.42, halo = smoothstep(1.0, r, d) * step(r, d) * 0.4;
+        gl_FragColor = vec4(mix(c, vec3(1.0), rim * 0.35), a * max(rim, max(glow, halo))); }`;
+    const ringMatOf = hex => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color(hex) }, a: { value: 1 }, r: { value: 0.78 } }, vertexShader: 'varying vec2 u; void main(){ u = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: RING_FS });
     function buildFigurine(charId, slotHex) {
       if (!CHAR_RIG[charId]) charId = 'peekaboo';
       const glb = GLB[charId], M = glb ? glb.M : charModel(charId), root = new THREE.Group();
       const shadowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), new THREE.MeshBasicMaterial({ color: 0x2e2924, transparent: true, opacity: 0.22, depthWrite: false }));
       shadowDisc.rotation.x = -Math.PI / 2; shadowDisc.position.y = 0.11; root.add(shadowDisc);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.84, 56), matOpaque(slotHex, { rawMap: true, roughness: 0.84 }));
+      const ring = new THREE.Mesh(new THREE.PlaneGeometry(2.06, 2.06), ringMatOf(slotHex)); ring.renderOrder = 2; root.userData.ring = ring.material.uniforms;
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.125; root.add(ring);
       const shieldHalo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.05, 12, 44), new THREE.MeshBasicMaterial({ color: 0x5b9bd5 }));
       shieldHalo.rotation.x = Math.PI / 2; shieldHalo.position.y = 0.72; shieldHalo.visible = false; root.add(shieldHalo);
@@ -3058,10 +3093,11 @@
     /* =========================================================================
        7. NİŞAN ÇİZGİLERİ, MERMİLER, RAYCAST & PARÇACIKLAR
        ========================================================================= */
-    const MAX_DASH = 700, dashGeo = new THREE.BoxGeometry(0.11, 0.04, 1), dashDummy = new THREE.Object3D();
+    const MAX_DASH = 700, dashGeo = new THREE.BoxGeometry(0.11, 0.04, 1), dashDummy = new THREE.Object3D(), dashCol = new THREE.Color();
     function createAimLine(hex) {
       const grp = new THREE.Group(), mat = matOpaque(hex, { rawMap: true, roughness: 0.82 });
       const dash = new THREE.InstancedMesh(dashGeo, mat, MAX_DASH); dash.count = 0; dash.frustumCulled = false; grp.add(dash);
+      dash.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_DASH * 3).fill(1), 3);
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), mat);
       grp.add(tip); grp.visible = false; scene.add(grp);
       return { grp, dash, tip, mat };
@@ -3194,7 +3230,10 @@
     // Çizgiler yol boyunca sabit aralıkla dizilir, duvarda kırpılıp sekmeden sonra kaldığı yerden sürer:
     // nişan hızlı dönse de çizgi sayısı ve aralığı değişmediği için titremez
     function updateAimLineVis(line, ox, oz, angle, size, locked, baseHex, hasBounce = false, offs = [0]) {
-      line.mat.color.setHex(baseHex).convertSRGBToLinear();
+      // Disko'da kendi çizgin renk renk akar, vuruşlarda yumuşakça parlar
+      const rgb = !!line.rgb; line.rgb = false;
+      if (rgb) line.mat.color.setRGB(1, 1, 1); else line.mat.color.setHex(baseHex).convertSRGBToLinear();
+      if (!rgb && line.wasRgb) { line.dash.instanceColor.array.fill(1); line.dash.instanceColor.needsUpdate = true; } line.wasRgb = rgb;
       const half = size / 2; let n = 0;
       offs.forEach((off, oi) => {
       const ang = angle + off, dx = Math.sin(ang), dz = Math.cos(ang), h1 = rayArena(ox, oz, ang, half);
@@ -3210,14 +3249,15 @@
           if (b - a < 0.02) continue;
           const m = (a + b) / 2;
           dashDummy.position.set(l.x + l.dx * m, 0.2, l.z + l.dz * m); dashDummy.rotation.y = l.a; dashDummy.scale.set(1, 1, b - a);
-          dashDummy.updateMatrix(); line.dash.setMatrixAt(n++, dashDummy.matrix);
+          dashDummy.updateMatrix(); if (rgb) line.dash.setColorAt(n, dashCol.setHSL((((s * 0.055 - discoT * 0.45) % 1) + 1) % 1, 1, 0.42 + 0.2 * beatPulse()).convertSRGBToLinear());
+          line.dash.setMatrixAt(n++, dashDummy.matrix);
         }
       }
       if (!oi) {
       const q = Math.max(0, end.len - 0.14); // uç hiçbir zaman duvarı geçmez
       line.tip.position.set(end.x + end.dx * q, 0.24, end.z + end.dz * q); }
       });
-      line.dash.count = n; line.dash.instanceMatrix.needsUpdate = true;
+      line.dash.count = n; line.dash.instanceMatrix.needsUpdate = true; if (rgb) line.dash.instanceColor.needsUpdate = true;
     }
 
     const particles = [];
@@ -3802,7 +3842,7 @@
     }
     // Her karede: karanlık maske, baş aşağı kamera, taç, bomba, rüzgâr
     function funFrame(dt) {
-      updateFunChip(); stepScare(dt); stepDisco(dt);
+      updateFunChip(); stepScare(dt); stepDisco(dt); stepPull();
       const ph = state.phase, hide = ph === 'ORB_PREVIEW' || ph === 'STEALTH' || ph === 'STEALTH_WAIT', me = getMe();
       const dark = funIs('karanlik') && hide && me && me.alive;
       darkK = dark ? 1 : Math.max(0, darkK - dt * 2.6);
@@ -3840,9 +3880,9 @@
     /* Disko: renkli kareler zeminin üstüne serilir, renkler yumuşak geçer (çakmaz), toplar duvarların dışında döner */
     const DISCO_BEAT = 60 / 130; // müziğin temposu
     const litData = new Uint8Array(32 * 32 * 4), litTex = new THREE.DataTexture(litData, 32, 32, THREE.RGBAFormat); // kare başına parlaklık
-    const discoMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms: { t: { value: 0 }, k: { value: 0 }, b: { value: 0 }, st: { value: litTex } },
+    const discoMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms: { t: { value: 0 }, k: { value: 0 }, b: { value: 0 }, p: { value: 0 }, st: { value: litTex } },
       vertexShader: 'varying vec2 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `varying vec2 w; uniform float t, k, b; uniform sampler2D st;
+      fragmentShader: `varying vec2 w; uniform float t, k, b, p; uniform sampler2D st;
         float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         vec3 hue(float a){ return clamp(abs(fract(a + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
         void main(){
@@ -3852,7 +3892,8 @@
           float s = 0.0; for (int i = 0; i < 5; i++) { float a = float(i) * 1.257 + t * 0.35; s += smoothstep(0.75, 0.25, length(w - vec2(sin(a), cos(a * 1.3)) * (2.2 + float(i) * 0.9))); }
           float lit = texture2D(st, (c + 16.5) / 32.0).r;
           col = mix(col, hue(r + t * 0.05) * 0.75 + 0.42, lit);
-          gl_FragColor = vec4(col * edge + vec3(0.02, 0.02, 0.05) + s * 0.16, k * mix(0.86, 1.0, lit));
+          vec3 sp = vec3(0.0); if (p > 0.0) for (int i = 0; i < 9; i++) { float a = float(i) * 0.698 + t * (0.55 + 0.04 * float(i)), r2 = 1.6 + mod(float(i) * 2.3, 6.2); sp += (0.35 + 0.65 * hue(float(i) * 0.137 + t * 0.03)) * smoothstep(0.85, 0.2, length(w - vec2(sin(a), cos(a)) * r2)); }
+          gl_FragColor = vec4(col * edge + vec3(0.02, 0.02, 0.05) + s * 0.16 + sp * p * 0.42, k * mix(0.86, 1.0, lit));
         }` });
     const discoFloor = new THREE.Mesh(activeFloor.geometry, discoMat); discoFloor.visible = false; scene.add(discoFloor);
     const discoBalls = [-1, 1].map(side => {
@@ -3862,7 +3903,135 @@
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.35, metalness: 0.1, emissive: 0x0c0c14 }));
       m.userData.side = side; m.castShadow = true; m.visible = false; scene.add(m); return m;
     });
-    let discoK = 0, discoT = 0;
+    let discoK = 0, discoT = 0, partyK = 0, confBeat = -1;
+    // Vuruşta hızla yükselip yumuşakça inen değer (0-1)
+    const beatPulse = () => { const f = (discoT / DISCO_BEAT) % 1; return calmEyes ? 0 : f < 0.14 ? f / 0.14 : Math.pow(1 - (f - 0.14) / 0.86, 2); };
+    // Toplardan zemine süzülen renkli ışık huzmeleri: uca doğru incelip söner, haritayı kapatmaz
+    const beams = (() => {
+      const geo = new THREE.CylinderGeometry(0.62, 0.05, 1, 18, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), z = geo.attributes.position, c = new Float32Array(z.count * 3);
+      for (let i = 0; i < z.count; i++) c.fill(z.getZ(i) > 0.5 ? 0.12 : 1, i * 3, i * 3 + 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      return Array.from({ length: 10 }, (_, i) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
+    })();
+    /* Gece kulübü: Disko turunda dışarısı. Arkada ışıklı bar, çevrede karanlıkta sallanan siluetler */
+    const CLUB_IDX = 5, clubOn = () => funIs('disko') && state.phase !== 'LOBBY'; // düello ve tur sonunda da kulüpte kalınır
+    const THEME_PAL = { bg: tgtBg, floor: tgtFloor, apron: tgtApron, inf: tgtInf, wall: tgtWall, cope: tgtCope, hemi: tgtHemi, sun: tgtSun };
+    const CLUB_PAL = { bg: new THREE.Color(0x07060c), floor: linHex(0x8d80a8), apron: linHex(0x1d1828), inf: linHex(0x1b1726), wall: linHex(0x3a2c55), cope: linHex(0x7a56b8), hemi: new THREE.Color(0xb9adff), sun: new THREE.Color(0xd9ccff) };
+    const clubLamps = cornerAnchors.map(c => { const o = c.variants[CLUB_IDX].getObjectByName('clubLamp'); o.material = new THREE.MeshBasicMaterial(); return o; });
+    function clubProps(on) { cornerAnchors.forEach(c => c.variants.forEach((v, j) => { v.visible = j === (on ? CLUB_IDX : pendingThemeIdx); })); }
+    let clubT = 0;
+    const club = (() => {
+      const g = new THREE.Group(); g.visible = false; scene.add(g);
+      let seed = 5; const R = (a = 1, b = 0) => b + (a - b) * ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const M = (hex, r = 0.7) => new THREE.MeshStandardMaterial({ color: linHex(hex), roughness: r }), neon = hex => new THREE.MeshBasicMaterial({ color: linHex(hex) });
+      const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+      const dark = M(0x1c1626), wood = M(0x3b2430, 0.45), pink = neon(0xff4fa3), cyan = neon(0x45d9ff), violet = neon(0x9a5bff), Y = -0.35;
+      // Bar: tezgâh, arkasında ışıklı raflar ve şişeler, üstünde neon yazı
+      box(17, 1.25, 1.1, 0, Y + 0.62, -12.2, wood); box(17.5, 0.14, 1.5, 0, Y + 1.32, -12.1, M(0x54323f, 0.25)); box(17.1, 0.09, 0.06, 0, Y + 1.12, -11.6, pink); box(17.1, 0.07, 0.06, 0, Y + 0.12, -11.6, violet);
+      box(17.5, 4.6, 0.4, 0, Y + 2.3, -14.6, dark);
+      [1.5, 2.5, 3.5].forEach((h, i) => { box(16.4, 0.1, 0.75, 0, Y + h, -14.1, wood); box(16.4, 0.06, 0.05, 0, Y + h - 0.02, -13.7, i % 2 ? pink : cyan); });
+      const D = new THREE.Object3D();
+      // Etiketli şişeler: dörderli gruplar hâlinde raflarda, birkaçı da tezgâhın üstünde
+      const BRANDS = [['efes', 0.41], ['tuborg', 0.25], ['miller', 0.27], ['efes-ozel', 0.27], ['amsterdam', 0.27], ['miller-lime', 0.28], ['belfast', 0.27], ['carlsberg', 0.26], ['corona', 0.25]], brands = BRANDS.map(() => []), brandAt = i => { const c = Math.floor((i % 32) / 4); return (c + Math.floor(i / 32) * 3) % BRANDS.length; };
+      for (let i = 0; i < 96; i++) brands[brandAt(i)].push([-7.8 + (i % 32) * 0.503, Y + 1.55 + Math.floor(i / 32), -14.0, 0.88]);
+      for (let i = 0; i < 9; i++) brands[(i * 2) % 9].push([-7.2 + i * 1.8 + 0.42, Y + 1.39, -11.72, 0.86]); // barda oturan herkesin önünde birer bira
+      // Şişenin biçimi resmin kendi dış hatlarından çıkarılır, etiket gövdenin yuvarlağına sarılır
+      const bottleGeo = (img, w) => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const px = x.getImageData(0, 0, c.width, c.height).data, N = 34, W = c.width, H = c.height, rad = [];
+        for (let r = 0; r <= N; r++) { const y = Math.min(H - 4, Math.max(3, Math.round((1 - r / N) * (H - 1)))); let a = W, e = 0; for (let q = 0; q < W; q++) if (px[(y * W + q) * 4 + 3] > 110) { a = Math.min(a, q); e = Math.max(e, q); } rad.push(Math.max(0.012, (e - a + 1) / W * w / 2)); }
+        const sm = rad.map((v, r) => r > 1 && r < N - 2 ? (rad[r - 1] + v * 2 + rad[r + 1]) / 4 : v), pts = [new THREE.Vector2(0, 0), new THREE.Vector2(sm[1] * 0.9, 0)];
+        for (let r = 1; r <= N; r++) pts.push(new THREE.Vector2(sm[r], r / N)); pts.push(new THREE.Vector2(0, 1.001));
+        const geo = new THREE.LatheGeometry(pts, 16), p = geo.attributes.position, uv = geo.attributes.uv;
+        for (let k = 0; k < p.count; k++) { const X = p.getX(k), Z = p.getZ(k), R0 = Math.hypot(X, Z) || 1, u = Math.asin(clamp(X / R0, -1, 1)) / 1.5708; uv.setXY(k, 0.5 + (u * 0.55 + X / R0 * 0.45) * Math.min(R0, w / 2) / w * 0.9, clamp(p.getY(k), 0.012, 0.988)); }
+        geo.computeVertexNormals(); return geo;
+      };
+      BRANDS.forEach(([n, w], b) => {
+        new THREE.TextureLoader().load('kulup/' + n + '.png', t => {
+          t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+          const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0x6a6a6a, roughness: 0.2, metalness: 0.05 }), o = new THREE.InstancedMesh(bottleGeo(t.image, w), m, brands[b].length); o.frustumCulled = false;
+          brands[b].forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, Math.sin(i * 7.3 + b) * 0.3, 0); D.scale.setScalar(p[3]); D.updateMatrix(); o.setMatrixAt(i, D.matrix); }); D.rotation.set(0, 0, 0); g.add(o);
+        });
+      });
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const c = cv.getContext('2d'); c.font = '900 118px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#ff4fa3'; c.lineWidth = 7; c.strokeStyle = '#ffd3ea'; c.lineJoin = 'round'; [34, 18, 8].forEach(b => { c.shadowBlur = b; c.strokeText('BAR', 256, 84); });
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.75), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sign.position.set(0, Y + 5, -13.9); sign.rotation.x = -0.45; g.add(sign);
+      for (let i = 0; i < 9; i++) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.14, 18), M(0x8a2f55, 0.4)), leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 0.8, 10), M(0x55505f, 0.3)); st.position.set(-7.2 + i * 1.8, Y + 0.85, -10.8); leg.position.set(-7.2 + i * 1.8, Y + 0.4, -10.8); g.add(st, leg); }
+      // Hoparlörler: konileri vuruşta oynar
+      const cones = []; [-1, 1].forEach(q => { [0, 1].forEach(f => { box(2.1, 2, 1.7, q * 10.9, Y + 1 + f * 2.05, -11.9, dark); const o = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.3, 0.22, 26), M(0x4a4358, 0.4)); o.rotation.x = Math.PI / 2; o.position.set(q * 10.9, Y + 1 + f * 2.05, -11.02); g.add(o); cones.push(o); }); });
+      // Pistin çevresinde neon şerit
+      [[21, 0.1, 0, 10.4], [21, 0.1, 0, -10.05], [0.1, 20.4, 10.45, 0.17], [0.1, 20.4, -10.45, 0.17]].forEach((q, i) => box(q[0], 0.07, q[1], q[2], Y + 0.04, q[3], i < 2 ? pink : cyan));
+      // Yerde gezen renkli ışık havuzları: siluetler bunların önünde seçilir
+      const lc = document.createElement('canvas'); lc.width = lc.height = 128; const l2 = lc.getContext('2d'), gr = l2.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); l2.fillStyle = gr; l2.fillRect(0, 0, 128, 128);
+      const lt = new THREE.CanvasTexture(lc), pools = [[-15, -6], [-15.5, 3], [-14, 11], [-5, 13.5], [5, 13.5], [14, 11], [15.5, 3], [15, -6], [0, -10.6]].map(([x, z], i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), new THREE.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 })); o.rotation.x = -Math.PI / 2; o.position.set(x, Y + 0.02 + i * 0.002, z); g.add(o); return { o, x, z, i }; });
+      // Kalabalık: koyu siluetler, iki duruş (kollar aşağıda / havada)
+      const man = pose => { // 0: kollar aşağıda, 1: iki kol havada, 2: tek kol havada
+        const parts = [new THREE.LatheGeometry([[0, 0], [0.24, 0.02], [0.27, 0.7], [0.36, 1.22], [0.33, 1.42], [0.12, 1.52], [0, 1.53]].map(p => new THREE.Vector2(p[0], p[1])), 14).scale(1, 1, 0.68), new THREE.SphereGeometry(0.23, 12, 8).translate(0, 1.76, 0)];
+        [-1, 1].forEach(q => { const up = pose === 1 || (pose === 2 && q > 0); parts.push(new THREE.CylinderGeometry(0.075, 0.09, 0.78, 7).translate(0, up ? 0.39 : -0.39, 0).rotateZ(q * (up ? -0.4 : 0.22)).translate(q * 0.36, 1.32, up ? 0.05 : 0)); });
+        const flat = parts.map(p => p.toNonIndexed()), n = flat.reduce((a, p) => a + p.attributes.position.count, 0), out = new THREE.BufferGeometry();
+        ['position', 'normal'].forEach(k => { const a = new Float32Array(n * 3); let o = 0; flat.forEach(p => { a.set(p.attributes[k].array, o); o += p.attributes[k].array.length; }); out.setAttribute(k, new THREE.BufferAttribute(a, 3)); }); return out;
+      };
+      // Yüksek masalar: üstünde bardaklar ve küçük bir lamba, çevresinde ayakta duranlar
+      const tables = [[-13.4, -7.6], [-17.2, -3.4], [-13.6, 0.8], [-18.2, 4.6], [-13.8, 8.4], [13.4, -7.6], [17.2, -3.4], [13.6, 0.8], [18.2, 4.6], [13.8, 8.4], [-7.4, 13], [0.4, 13.8], [7.6, 13]], glassAt = [];
+      const inst = (geo, m, n) => { const o = new THREE.InstancedMesh(geo, m, n); o.frustumCulled = false; g.add(o); return o; }, D0 = new THREE.Object3D(), put = (o, n, x, y, z, k = 1) => { D0.position.set(x, y, z); D0.scale.setScalar(k); D0.updateMatrix(); o.setMatrixAt(n, D0.matrix); };
+      const tTop = inst(new THREE.CylinderGeometry(0.74, 0.7, 0.09, 30), M(0x6a4256, 0.3), tables.length), tRim = inst(new THREE.TorusGeometry(0.745, 0.028, 8, 40).rotateX(Math.PI / 2), pink, tables.length), tLeg = inst(new THREE.CylinderGeometry(0.06, 0.3, 1.12, 12), dark, tables.length), tLamp = inst(new THREE.SphereGeometry(0.13, 14, 10), neon(0xffc46b), tables.length);
+      const tGlass = inst(new THREE.CylinderGeometry(0.085, 0.06, 0.26, 12), new THREE.MeshStandardMaterial({ roughness: 0.15, emissive: 0x1a1218 }), tables.length * 5);
+      tables.forEach(([x, z], n) => {
+        put(tTop, n, x, Y + 1.16, z); put(tRim, n, x, Y + 1.17, z); put(tLeg, n, x, Y + 0.56, z); put(tLamp, n, x, Y + 1.32, z);
+        for (let q = 0; q < 5; q++) { const a = q * 1.257 + n, k = n * 5 + q; put(tGlass, k, x + Math.sin(a) * 0.29, Y + 1.33, z + Math.cos(a) * 0.29); tGlass.setColorAt(k, linHex([0xffb03c, 0xff5f8f, 0x5fd0ff, 0x7fe08a, 0xe8dcc8][(q + n) % 5])); }
+      });
+      const ppl = []; tables.forEach(([x, z], n) => { for (let q = 0; q < 6; q++) { const a = q * 1.047 + n * 0.7, r = R(1.16, 1.0); brands[(n * 2 + q) % 9].push([x + Math.sin(a) * 0.56, Y + 1.205, z + Math.cos(a) * 0.56, 0.6]); ppl.push({ x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, a: a + Math.PI + R(0.3, -0.3), s: R(1.12, 0.92), p: R(6.28), j: 0.25, calm: 1 }); } });
+      for (let t = 0; t < 16000 && ppl.length < 640; t++) { // omuz omuza kalabalık
+        const x = R(24, -24), z = R(16.5, -13.5), side = Math.abs(x) > 11.1 && !(Math.abs(x) < 12.8 && z < -9.6), front = z > 11; if (!side && !front) continue;
+        if (tables.every(q => Math.hypot(q[0] - x, q[1] - z) > 1.5) && ppl.every(p => Math.hypot(p.x - x, p.z - z) > 0.66)) ppl.push({ x, z, a: Math.atan2(-x, -z) + R(0.7, -0.7), s: R(1.2, 0.9), p: R(6.28), j: R(1, 0.35) });
+      }
+      for (let n = 0; n < 17; n++) { const x = -7.6 + n * 0.95 + R(0.16, -0.16); if (n % 2 === 0) { const st = Math.round((x + 7.2) / 1.8); ppl.push({ x: -7.2 + st * 1.8, z: -10.75, a: Math.PI + R(0.5, -0.5), s: 1, p: R(6.28), j: 0, sit: 0.35, calm: 1 }); } }
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), pose = p => p.calm ? 0 : Math.floor(p.p * 10) % 5 < 2 ? 0 : Math.floor(p.p * 10) % 5 < 4 ? 1 : 2, half = [0, 1, 2].map(k => ppl.filter(p => pose(p) === k));
+      const crowd = half.map((list, i) => { const o = new THREE.InstancedMesh(man(i), mat, list.length); o.frustumCulled = false; g.add(o);
+        list.forEach((p, n) => o.setColorAt(n, linHex([0x0c0a13, 0x110e1a, 0x171322, 0x1e192c][n % 4]))); // tonlar biraz farklı ki iç içe olanlar seçilsin
+        return { o, list }; });
+      // Barmen: tezgâhın arkasında gidip gelir, elindeki karıştırıcıyı sallar
+      const barman = new THREE.Group(), body = new THREE.Mesh(man(2), new THREE.MeshStandardMaterial({ color: linHex(0x2b2440), roughness: 0.8 })), shaker = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: linHex(0xcfd6e2), roughness: 0.22, emissive: 0x4a4f5c });
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.085, 0.3, 16), steel), lid = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 0.13, 16), steel); lid.position.y = 0.215; shaker.add(cup, lid); shaker.position.set(0.68, 2.12, 0.06);
+      [-1, 1].forEach(q => { const b = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.13, 10), pink); b.rotation.z = q * Math.PI / 2; b.position.set(q * 0.065, 1.47, 0.2); barman.add(b); }); // papyon
+      barman.add(body, shaker); barman.position.set(0, Y + 0.38, -13.15); g.add(barman);
+      return { g, cones, pools, crowd, D, barman, shaker };
+    })();
+    function stepClub(dt, k, e) {
+      const on = sceneryIdx === CLUB_IDX; club.g.visible = on; if (!on) return;
+      club.g.scale.set(k, k * Math.max(0.001, e), k);
+      clubT += dt * 0.6; const live = discoOn(), T = live ? discoT : clubT, pulse = live ? beatPulse() : 0, D = club.D, bt = live ? discoT / DISCO_BEAT : clubT, hop = live ? 0.2 : 0.03;
+      club.cones.forEach(o => o.scale.set(1 + 0.12 * pulse, 1 + 0.9 * pulse, 1 + 0.12 * pulse));
+      club.pools.forEach(q => { q.o.position.x = q.x + Math.sin(T * 0.6 + q.i) * 1.6; q.o.position.z = q.z + Math.cos(T * 0.5 + q.i * 2) * 1.2; q.o.material.color.setHSL((q.i * 0.17 + T * 0.045) % 1, live ? 0.85 : 0.6, 0.5); q.o.material.opacity = (live ? 0.46 : 0.3) + 0.14 * pulse; });
+      club.crowd.forEach(({ o, list }) => {
+        list.forEach((p, i) => { const w = Math.sin(bt * Math.PI + p.p); D.position.set(p.x + w * 0.1 * p.j, -0.35 + (p.sit || 0) + Math.abs(Math.sin(bt * Math.PI + (p.p > 3.1 ? 0.5 : 0))) * hop * p.j, p.z); D.rotation.set(0.05 * w, p.a, 0.09 * w * (p.j || 0.4)); D.scale.setScalar(p.s); D.updateMatrix(); o.setMatrixAt(i, D.matrix); });
+        o.instanceMatrix.needsUpdate = true;
+      });
+      const bw = clubT * 0.42, bm = club.barman; bm.position.x = Math.sin(bw) * 5.6; bm.position.y = 0.03 + Math.abs(Math.sin(clubT * 7)) * 0.05 * Math.abs(Math.cos(bw)); bm.rotation.y = Math.cos(bw) * 0.75;
+      club.shaker.position.y = 2.12 + Math.sin(clubT * 26) * 0.06; club.shaker.rotation.z = -0.35 + Math.sin(clubT * 26) * 0.22;
+      clubLamps.forEach((l, i) => { l.material.color.setHSL((i * 0.25 + T * 0.08) % 1, 0.9, 0.5 + 0.12 * pulse); });
+    }
+    function stepParty(dt) {
+      const on = danceOn(); partyK = clamp(partyK + (on ? dt * 1.6 : -dt * 2), 0, 1); discoMat.uniforms.p.value = partyK;
+      const R = state.arenaSize * 0.44, pulse = beatPulse();
+      beams.forEach((m, i) => {
+        m.visible = partyK > 0 || (state.phase === 'ORB_PREVIEW' && discoOn()); if (!m.visible) return;
+        const b = discoBalls[i % 2], a = discoT * (0.5 + 0.05 * i) * b.userData.side + i * 1.26, r = R * (0.35 + 0.6 * Math.abs(Math.sin(i * 2.1 + discoT * 0.22)));
+        m.position.copy(b.position); m.lookAt(Math.sin(a) * r, 0.05, Math.cos(a) * r);
+        const L = Math.hypot(Math.sin(a) * r - b.position.x, b.position.y, Math.cos(a) * r - b.position.z); m.scale.set(1.15, 1.15, L);
+        m.material.color.setHSL((i * 0.1 + discoT * 0.04) % 1, 0.95, 0.55); m.material.opacity = partyK * (0.2 + 0.16 * pulse);
+      });
+      if (!on) { confBeat = -1; return; }
+      const n = Math.floor(discoT / DISCO_BEAT);
+      if (n !== confBeat) { // her iki vuruşta bir toplardan konfeti
+        confBeat = n;
+        if (n % 2 === 0 && particles.length < 160) discoBalls.forEach(b => { for (let i = 0; i < 9; i++) {
+          const m = new THREE.Mesh(puffGeo, matOpaque(pick3([0xff4f7b, 0xffc93c, 0x3ddc97, 0x4fa8ff, 0xb56bff, 0xff8a3c]), { rawMap: true, roughness: 0.6 })); m.position.copy(b.position); m.rotation.y = Math.random() * 6.283; scene.add(m);
+          particles.push({ mesh: m, vx: -b.userData.side * (1.5 + Math.random() * 7), vy: 2.5 + Math.random() * 3, vz: (Math.random() - 0.35) * 7, life: 1.5, max: 1.5, g: 0.35, flat: true, spin: 5 });
+        } });
+      }
+      // Dımtıs: ekran her vuruşta hafifçe zıplar, sağa sola yatar (lookAt her karede sıfırlar, birikmez)
+      const k = pulse * partyK; camera.rotateX(0.011 * k); camera.rotateZ((n % 2 ? 1 : -1) * 0.009 * k);
+    }
     const discoOn = () => funIs('disko') && playPhase();
     // Müzik: 96 vuruşluk bölüm dikişsiz başa sarar, tur bitince kısılarak susar
     let discoRaw = null, discoBuf = null, discoAsked = false, discoSrc = null;
@@ -3882,7 +4051,7 @@
       if (!on) { discoSrc.g.gain.setTargetAtTime(0, c.currentTime, 0.18); discoSrc.n.stop(c.currentTime + 1); discoSrc = null; return; }
       discoSrc.g.gain.setTargetAtTime(sfx.muted ? 0 : DISCO_VOL, c.currentTime, 0.12);
     }
-    const DISCO_AT = 0.33, DISCO_VOL = 0.06;
+    const DISCO_AT = 0.33, DISCO_VOL = 0.022;
     // Saklanmadan önceki dans: herkes ortada halka olur, vuruşlarda zıplar, sonra merkeze döner (gerçek yerler hiç değişmez)
     const danceOn = () => funIs('disko') && state.phase === 'ORB_PREVIEW' && state.timer > state.orbTime && state.timer <= state.orbTime + state.danceTime;
     let danceBeat = -1;
@@ -3921,7 +4090,7 @@
       const on = discoOn(); stepMusic(on);
       discoK = clamp(discoK + (on ? dt * 1.8 : -dt * 2.5), 0, 1);
       discoFloor.visible = discoK > 0; discoBalls.forEach(m => { m.visible = discoK > 0; });
-      if (!discoK) { discoT = 0; laserFade = 0; lasers.forEach(g => { g.visible = false; }); discoLit.clear(); return; }
+      if (!discoK) { partyK = 0; discoMat.uniforms.p.value = 0; beams.forEach(m => { m.visible = false; }); discoT = 0; laserFade = 0; lasers.forEach(g => { g.visible = false; }); discoLit.clear(); return; }
       discoT += dt; const f = (discoT / DISCO_BEAT) % 1;
       discoFloor.geometry = activeFloor.geometry; discoFloor.position.copy(activeFloor.position); discoFloor.quaternion.copy(activeFloor.quaternion); discoFloor.scale.copy(activeFloor.scale);
       discoMat.uniforms.t.value = discoT * (calmEyes ? 0.25 : 1); discoMat.uniforms.k.value = discoK; discoMat.uniforms.b.value = calmEyes ? 0 : (1 - f) * (1 - f);
@@ -3931,7 +4100,7 @@
       if (on) state.players.forEach(p => { const g = activeFigs.get(p.id); if (p.alive && g && g.root.visible) discoLit.set(Math.floor(g.root.position.x / 1.25) + ',' + Math.floor(g.root.position.z / 1.25), 1); });
       litData.fill(0); discoLit.forEach((v, key) => { const q = key.split(','), x = +q[0] + 16, z = +q[1] + 16; if (x >= 0 && x < 32 && z >= 0 && z < 32) litData[(z * 32 + x) * 4] = 255 * v * v * (3 - 2 * v); });
       litTex.needsUpdate = true;
-      stepLasers(dt, on);
+      stepLasers(dt, on); stepParty(dt);
     }
     const discoLit = new Map(), lasers = [], laserGeo = new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5);
     function laserAt(i) {
@@ -3979,7 +4148,7 @@
       if (!scareBuf) { sfx.boom(); return; }
       const n = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
       n.buffer = scareBuf.b; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(scareBuf.gain, t + 0.02); g.gain.setValueAtTime(scareBuf.gain, t + 1.2); g.gain.linearRampToValueAtTime(0.0001, t + 1.9);
-      n.connect(g); g.connect(c.destination); n.start(t, scareBuf.at); n.stop(t + 1.95);
+      n.connect(g); g.connect(sfx.out); n.start(t, scareBuf.at); n.stop(t + 1.95);
     }
     function stepScare(dt) {
       if (funIs('korku')) { prepScare(); if (state.phase === 'STEALTH' && !state.scared && state.timer <= 2) { state.scared = true; scareT = 0; scareBox.style.display = 'block'; const me = getMe(); if (me && me.alive) { me.locked = true; me.vx = me.vz = 0; updateLockChip(); } /* yer ve nişan burada kilitlenir, sonra değişmez */ } }
@@ -4824,7 +4993,7 @@
         state.fun = null; const fun = pickFun(0, true);
         const { shape, obstacles } = pickDesign(0, fun);
         const orbs = fun && FUN[fun.id].no ? [] : pickOrbs(0, getAlivePlayers().length, true, obstacles, shapeFor(shape), fun);
-        const themeIdx = Math.floor(Math.random() * THEMES.length);
+        const themeIdx = pickTheme();
         if (state.mode === 'host') {
           broadcast({ type: 'ROUND_START', roundId: 1, shrinkIdx: 0, isShrink: false, players: cleanPlayers(state.players), orbs, obstacles, themeIdx, shape, fun });
         }
@@ -4955,7 +5124,7 @@
       if (card || ups.length) {
         state.phase = 'ORB_PREVIEW';
         const intro = card ? (state.fastMode ? 2 : 2.6) : 0;
-        state.danceTime = f && f.id === 'disko' ? (state.fastMode ? 6 : 15) : 0; state.dance = null;
+        state.danceTime = f && f.id === 'disko' ? (state.fastMode ? 5 : 7) : 0; state.dance = null;
         state.timer = state.orbTime + state.danceTime + intro;
         if (state.danceTime && ups.length) { hideOrbs(); const say = state.orbBanner; state.orbBanner = () => { showOrbs(); say(); }; }
         if (!card) { state.orbBanner(); state.orbBanner = null; }
@@ -5158,22 +5327,50 @@
     }
 
     // Mıknatıs: mermi kısa adımlarla ilerler, önündeki yakın rakibe doğru hafifçe döner
+    // Mıknatıs: mermi nişan çizgisinde düz gider; bir rakibin yanına gelince, düz gitse ıskalayacaksa ona doğru kıvrılır
+    const PULL_R = 3.3, PULL_TURN = 0.5;
     function magnetShot(sh, ang, speed, pad, half) {
-      const foes = getAlivePlayers().filter(p => !isAlly(sh, p)), path = [], ST = 0.4, r3 = v => Math.round(v * 1000) / 1000; let x = sh.x, z = sh.z, a = ang, T = 0, hit = null, lock = null, done = false;
-      for (let i = 0; i < 90; i++) {
-        // Tek hedefe kilitlenir: iki kişi arasında sağa sola titremez, hedefi geçince düz gider
-        const turn = p => { const q = Math.atan2(p.x - x, p.z - z) - a; return Math.atan2(Math.sin(q), Math.cos(q)); };
-        if (!lock && !done) lock = foes.filter(p => Math.hypot(p.x - x, p.z - z) < 4.6 && Math.abs(turn(p)) < 1.35).sort((u, v) => Math.hypot(u.x - x, u.z - z) - Math.hypot(v.x - x, v.z - z))[0] || null;
-        if (lock) { const q = turn(lock); if (Math.abs(q) > 1.45) { lock = null; done = true; } else a += clamp(q, -0.2 * ST, 0.2 * ST); }
+      const foes = getAlivePlayers().filter(p => !isAlly(sh, p)), path = [], r3 = v => Math.round(v * 1000) / 1000;
+      let x = sh.x, z = sh.z, a = ang, T = 0, hit = null, lock = null, done = false, bend = null;
+      const turn = p => { const q = Math.atan2(p.x - x, p.z - z) - a; return Math.atan2(Math.sin(q), Math.cos(q)); }, dist = p => Math.hypot(p.x - x, p.z - z);
+      for (let i = 0; i < 220; i++) {
+        const ST = lock ? 0.2 : 0.3;
+        if (!lock && !done && i > 1) lock = foes.filter(p => dist(p) < PULL_R && Math.abs(turn(p)) < 1.3).sort((u, v) => dist(u) - dist(v))[0] || null;
+        if (lock && rayCircleThick(x, z, a, lock.x, lock.z, hitR(lock), pad) === null) {
+          const q = turn(lock);
+          if (Math.abs(q) > 1.75) { lock = null; done = true; }
+          else { if (!bend) bend = { x: r3(x), z: r3(z), t: T, a, L: r3(rayArena(x, z, a, half, arenaTgt).t), id: lock.id }; a += clamp(q, -PULL_TURN * ST, PULL_TURN * ST); }
+        }
         let L = rayArena(x, z, a, half, arenaTgt).t, end = L <= ST; L = Math.min(L, ST);
         foes.forEach(p => { const h = rayCircleThick(x, z, a, p.x, p.z, hitR(p), pad); if (h !== null && h <= L) { L = h; hit = p.id; end = true; } });
-        const ex = x + Math.sin(a) * L, ez = z + Math.cos(a) * L; const w = path[path.length - 1];
+        const ex = x + Math.sin(a) * L, ez = z + Math.cos(a) * L, w = path[path.length - 1];
         if (w && Math.abs(w.angle - a) < 0.002) { w.ex = r3(ex); w.ez = r3(ez); w.dur += L / speed; } // düz giden parçalar birleşir, paket küçük kalır
         else path.push({ sx: r3(x), sz: r3(z), ex: r3(ex), ez: r3(ez), angle: a, tStart: T, dur: L / speed });
         T += L / speed; x = ex; z = ez;
         if (end) break;
       }
-      return { shooterId: sh.id, slot: sh.slot, k: 0, sx: sh.x, sz: sh.z, angle: ang, ex: x, ez: z, dur: T, path, curve: true, hitTargetId: hit, blastVictims: [], hasBlast: false, pierced: [], hasPierce: false, hasSpeed: false, hasBig: false };
+      if (bend) { // çekti ama tutmadıysa, zaten vuracaktıysa ya da son anda kıl payı çektiyse gösteri yok
+        const p = foes.find(q => q.id === bend.id), h = rayCircleThick(sh.x, sh.z, ang, p.x, p.z, hitR(p), pad);
+        if (hit !== bend.id || T - bend.t < 0.02 || (h !== null && h < rayArena(sh.x, sh.z, ang, half, arenaTgt).t)) bend = null;
+      }
+      return { shooterId: sh.id, slot: sh.slot, k: 0, sx: sh.x, sz: sh.z, angle: ang, ex: x, ez: z, dur: T, path, bend, hitTargetId: hit, blastVictims: [], hasBlast: false, pierced: [], hasPierce: false, hasSpeed: false, hasBig: false };
+    }
+    // Kıvrılırken: merminin düz gitseydi izleyeceği yol soluk, onu çeken hedefe parlak bir bağ
+    const pullLines = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x7fe3ff : 0xffffff, transparent: true, opacity: i % 2 ? 0.7 : 0.3, depthWrite: false })); m.visible = false; scene.add(m); return m; });
+    let pullSaid = false;
+    function stepPull() {
+      const on = funIs('miknatis') && state.phase === 'FIRE' && state.fireData;
+      if (!on) { pullSaid = false; pullLines.forEach(m => { if (m.visible) m.visible = false; }); return; }
+      const y = muzzleY(); let n = 0;
+      state.fireData.shots.forEach(s => {
+        const b = s.bend; if (!b || n > 14 || state.shotElapsed < b.t) return;
+        if (!pullSaid) { pullSaid = true; topBanner('🧲 MIKNATIS ÇEKTİ!', 'Düz gitse ıskalayacaktı', 1500); sfx._tone(260, 820, 0.4, 'sine', 0.05); }
+        const g = pullLines[n++], l = pullLines[n++], p = state.players.find(q => q.id === s.hitTargetId), m = bulletAt(s.slot, 0);
+        g.visible = true; g.position.set(b.x, y, b.z); g.rotation.y = b.a; g.scale.set(0.05, 0.03, b.L);
+        l.visible = !!p && !state.impactDone && m.visible;
+        if (l.visible) { const dx = p.x - m.position.x, dz = p.z - m.position.z; l.position.set(m.position.x, y, m.position.z); l.rotation.y = Math.atan2(dx, dz); l.scale.set(0.09, 0.05, Math.max(0.01, Math.hypot(dx, dz))); }
+      });
+      for (; n < pullLines.length; n++) pullLines[n].visible = false;
     }
     // Son Dilek: vurulan, düşerken rastgele iki yöne yavaş birer mermi atar
     function wishShots(v, T, killed, half) {
@@ -5847,7 +6044,7 @@
       const fun = pickFun(nextShrinkIdx, isFreshRound);
       const { shape, obstacles } = pickDesign(nextShrinkIdx, fun);
       const orbs = fun && FUN[fun.id].no ? [] : pickOrbs(nextShrinkIdx, starters.length, isFreshRound, obstacles, shapeFor(shape), fun);
-      const themeIdx = isFreshRound ? Math.floor(Math.random() * THEMES.length) : activeThemeIdx;
+      const themeIdx = isFreshRound ? pickTheme() : activeThemeIdx;
       const bannerText = fd.outcome === 'elim' ? `${ARENA_STAGES[nextShrinkIdx]}m DEVAM` : (isFreshRound ? 'YENİ RAUND' : '');
       const bannerSub = fd.outcome !== 'elim' ? '' : teamOn() ? `Hayatta: ${TEAMS[0].name} ${aliveIn(0)} - ${aliveIn(1)} ${TEAMS[1].name}` : `${getAlivePlayers().length} kişi hayatta · Puan için sona kal!`;
       if (fun && fun.id === 'boss') fun.first = isFreshRound;
@@ -6121,7 +6318,8 @@
 
     const _figV = new THREE.Vector3();
     function animFig(fig, p, moving, dt, t, victory = false) {
-      const A = fig.A, b = fig.bodyGroup;
+      const A = fig.A, b = fig.bodyGroup, rg = fig.root.userData.ring, mine = p.id === state.myId;
+      rg.a.value = mine ? 0.9 + 0.1 * Math.sin(t * 3) : 0.68; rg.r.value = 0.78 + (mine ? 0.03 * Math.sin(t * 3) : 0);
       // Hızı konum değişiminden ölç: yerel oyuncu, izleyici ve ağ gecikmesi için aynı çalışır
       if (A.px === null) { A.px = p.x; A.pz = p.z; A.pa = p.angle; }
       if (dt > 0) {
@@ -6180,22 +6378,23 @@
       if (duel && state.phase !== 'DUEL') { duel = null; duelUi.classList.add('hidden'); }
 
       // Smooth tema renk geçişleri (~3-4 sn boyunca yumuşak)
-      const tl = Math.min(1, dt * 1.1);
-      scene.background.lerp(tgtBg, tl);
-      scene.fog.color.lerp(tgtBg, tl);
-      activeFloor.material.color.lerp(tgtFloor, tl);
-      if (floorFx.b !== activeThemeIdx && floorFx.k >= 1) { floorFx.a = floorFx.b; floorFx.b = activeThemeIdx; floorFx.k = 0; activeFloor.material.map = FLOOR_TEX[floorFx.a]; floorFx.uB.value = FLOOR_TEX[floorFx.b]; }
+      const inClub = clubOn(), tl = Math.min(1, dt * (inClub ? 2.6 : 1.1)), pal = inClub ? CLUB_PAL : THEME_PAL;
+      scene.background.lerp(pal.bg, tl);
+      scene.fog.color.lerp(pal.bg, tl);
+      activeFloor.material.color.lerp(pal.floor, tl);
+      const floorIdx = inClub ? CLUB_IDX : activeThemeIdx;
+      if (floorFx.b !== floorIdx && floorFx.k >= 1) { floorFx.a = floorFx.b; floorFx.b = floorIdx; floorFx.k = 0; activeFloor.material.map = FLOOR_TEX[floorFx.a]; floorFx.uB.value = FLOOR_TEX[floorFx.b]; }
       floorFx.k = Math.min(1, floorFx.k + dt * 0.8); floorFx.uK.value = floorFx.k * floorFx.k * (3 - 2 * floorFx.k);
-      apronSlab.material.color.lerp(tgtApron, tl);
-      infiniteFloor.material.color.lerp(tgtInf, tl);
-      wallMat.color.lerp(tgtWall, tl);
-      copeMat.color.lerp(tgtCope, tl);
+      apronSlab.material.color.lerp(pal.apron, tl);
+      infiniteFloor.material.color.lerp(pal.inf, tl);
+      wallMat.color.lerp(pal.wall, tl);
+      copeMat.color.lerp(pal.cope, tl);
       pitMat.color.copy(apronSlab.material.color).multiplyScalar(0.45).add(copeMat.color); // Karanlık modda da duvarları seçilsin
-      hemiLight.color.lerp(tgtHemi, tl);
-      sun.color.lerp(tgtSun, tl);
+      hemiLight.color.lerp(pal.hemi, tl);
+      sun.color.lerp(pal.sun, tl);
       const th = THEMES[activeThemeIdx];
-      hemiLight.intensity = lerp(hemiLight.intensity, isDarkMode ? th.hemiDarkInt : th.hemiInt, tl);
-      sun.intensity = lerp(sun.intensity, isDarkMode ? th.sunDarkInt : th.sunInt, tl);
+      hemiLight.intensity = lerp(hemiLight.intensity, inClub ? 0.62 : isDarkMode ? th.hemiDarkInt : th.hemiInt, tl);
+      sun.intensity = lerp(sun.intensity, inClub ? 0.6 : isDarkMode ? th.sunDarkInt : th.sunInt, tl);
 
       // Köşe objesi batıp yükselme animasyonu
       if (propSwapPhase === 1) {
@@ -6203,7 +6402,7 @@
         const s = Math.max(0.01, 1 - propSwapT);
         cornerAnchors.forEach(c => { c.grp.position.y = -0.9 * propSwapT; c.grp.scale.set(1, s, 1); });
         if (propSwapT >= 1) {
-          cornerAnchors.forEach(c => c.variants.forEach((v, idx) => { v.visible = (idx === pendingThemeIdx); }));
+          cornerAnchors.forEach(c => c.variants.forEach((v, idx) => { v.visible = (idx === (clubOn() ? CLUB_IDX : pendingThemeIdx)); }));
           propSwapPhase = 2; propSwapT = 0;
         }
       } else if (propSwapPhase === 2) {
@@ -6338,7 +6537,7 @@
           }
           const myLine = aimLines[me.slot % SLOT_COLORS.length];
           myLine.grp.visible = true;
-          updateAimLineVis(myLine, me.x, me.z, me.angle, state.arenaSize, me.locked, SLOT_COLORS[me.slot % SLOT_COLORS.length].hex, bounces(me), barrels(me)); if (funIs('patates')) myLine.grp.visible = false;
+          myLine.rgb = discoOn(); updateAimLineVis(myLine, me.x, me.z, me.angle, state.arenaSize, me.locked, SLOT_COLORS[me.slot % SLOT_COLORS.length].hex, bounces(me), barrels(me)); if (funIs('patates')) myLine.grp.visible = false;
           const myFig = activeFigs.get(me.id);
           if (myFig) {
             myFig.root.visible = true;
@@ -6419,10 +6618,11 @@
         // Yakın atış: mermi kamera yetişemeden çarpar. Dalıp çıkmak yerine ikiliye hafifçe yaklaşılır, mermi de en az 0,6 sn görünür
         const slow = state.fastMode ? 0.3 : 0.18;
         // Kıvrılan mermide kamera merminin arkasına takılmaz (her dönüşte savrulur), sahaya sakin bir açıdan yaklaşır
-        const curved = state.killcam && hitShots[0].curve;
+        const bend = state.killcam && hitShots[0].bend, curved = !!bend, bending = curved && state.shotElapsed >= bend.t;
         state.nearCam = state.killcam && (curved || minHitDur / slow < NEAR_SHOT);
         if (state.hitstop > 0) state.hitstop -= dt;
-        else state.shotElapsed += dt * ((state.killcam && !state.impactDone) ? (state.nearCam ? clamp(minHitDur / 0.6, 0.005, curved ? Math.max(slow, minHitDur / 1.3) : slow) : slow) : 1.0);
+        else state.shotElapsed += dt * (state.impactDone ? 1.0 : curved ? (bending ? clamp((minHitDur - bend.t) / 1.0, 0.004, 0.3) : clamp(bend.t / 0.55, 0.02, 1)) // düz kısım akar, kıvrılma ağır çekim
+          : state.killcam ? (state.nearCam ? Math.min(slow, Math.max(0.005, minHitDur / 0.6)) : slow) : funIs('miknatis') ? 0.4 : 1.0);
 
         shots.forEach(s => {
           const b = bulletAt(s.slot, num(s.k));
@@ -6439,7 +6639,7 @@
           b.position.set(lerp(seg.sx, seg.ex, tt), muzzleY(), lerp(seg.sz, seg.ez, tt));
           b.rotation.y = seg.angle;
           if (b.userData.shape && b.userData.shape.userData.spin) b.userData.shape.rotation[b.userData.shape.userData.spin] = state.shotElapsed * 16;
-          b.userData.tail.scale.z = clamp((Math.hypot(b.position.x - (s.curve ? s.sx : seg.sx), b.position.z - (s.curve ? s.sz : seg.sz)) - 0.4) / 1.45, 0.001, 1.7); // iz sekme noktasından geriye taşmaz
+          b.userData.tail.scale.z = clamp((Math.hypot(b.position.x - (s.bend ? s.sx : seg.sx), b.position.z - (s.bend ? s.sz : seg.sz)) - 0.4) / 1.45, 0.001, 1.7); // iz sekme noktasından geriye taşmaz
           if (s.hasBig) { b.userData.rocket.rotation.z = state.shotElapsed * 5; const q = 0.85 + Math.random() * 0.35; b.userData.flame.scale.set(q, q, 0.8 + Math.random() * 0.5); }
           if (state.impactDone || s._hit) return;
           // Füze dumanı: kat edilen yola göre bırakılır, ağır çekimde de aynı sıklıkta görünür
@@ -6457,9 +6657,9 @@
 
         // Orijinal mermi yakın çekim kamerası (Killcam)
         if (state.nearCam) {
-          const w = hitShots[0], mx = (w.sx + w.ex) / 2, mz = (w.sz + w.ez) / 2;
-          camLookT.set(lerp(fittedCamTarget.x, mx, 0.85), fittedCamTarget.y, lerp(fittedCamTarget.z, mz, 0.85));
-          camPosT.copy(fittedCamPos).sub(fittedCamTarget).multiplyScalar(0.6).add(camLookT);
+          const w = hitShots[0], a0 = bending ? w.bend : { x: w.sx, z: w.sz }, mx = (a0.x + w.ex) / 2, mz = (a0.z + w.ez) / 2, zoom = bending ? 0.34 : 0.6; // kıvrılınca yakın çekim
+          camLookT.set(lerp(fittedCamTarget.x, mx, bending ? 1 : 0.85), fittedCamTarget.y, lerp(fittedCamTarget.z, mz, bending ? 1 : 0.85));
+          camPosT.copy(fittedCamPos).sub(fittedCamTarget).multiplyScalar(zoom).add(camLookT);
         } else if (state.killcam && !state.impactDone && hitShots.length) {
           const w = hitShots[0];
           let seg = w.path[0];
